@@ -89,14 +89,15 @@
                 autocomplete="new-password"
                 maxlength="32"
             /></label>
-            <label id="otp-row"
-              >Код второго фактора, если включён<input
+            <label id="otp-row" hidden
+              >Код подтверждения<input
                 name="otp"
                 inputmode="numeric"
                 pattern="[0-9]{6}"
                 maxlength="6"
                 autocomplete="one-time-code"
-            /></label>
+                aria-describedby="otp-help"
+            /><span id="otp-help" class="hint">Откройте приложение с кодами подтверждения на телефоне и введите шесть цифр. Оно понадобится только при подключённой защите входа.</span></label>
             <label id="recovery-row" hidden
               >Файл с ключом восстановления<input
                 name="recovery"

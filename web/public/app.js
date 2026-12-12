@@ -65,7 +65,7 @@ function setMode(value) {
   $("confirm-row").hidden = mode !== "register";
   $("recovery-row").hidden = mode !== "restore";
   $("password-hint").hidden = mode === "login";
-  $("otp-row").hidden = mode !== "login";
+  $("otp-row").hidden = true;
   $("forgot").hidden = mode !== "login";
   $("register").hidden = mode !== "login" || administrator;
   $("back-login").hidden = mode === "login";
@@ -168,10 +168,11 @@ $("auth-form").onsubmit = async (event) => {
       setMode("login");
     }
   } catch (error) {
-    $("auth-error").textContent = error.message.replace(
-      /^MFA_REQUIRED:\s*/,
-      "",
-    );
+    const needsCode = mode === "login" && error.message.startsWith("MFA_REQUIRED:");
+    if (needsCode) $("otp-row").hidden = false;
+    $("auth-error").textContent = needsCode
+      ? "Для входа нужен код подтверждения. Введите шесть цифр из приложения на телефоне."
+      : error.message;
     $("auth-error").hidden = false;
     await newChallenge();
   } finally {
