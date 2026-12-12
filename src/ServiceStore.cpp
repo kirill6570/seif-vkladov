@@ -134,7 +134,6 @@ fs::path ServiceStore::accountPath(const string& login) const {
 }
 
 void ServiceStore::registerClient(const string& login, const string& password) {
-    if (!hasAdmin()) throw runtime_error("Сначала создайте администратора.");
     validateNewLogin(login);
     validateNewPassword(password);
     fs::path folder = accountPath(login);

@@ -39,9 +39,10 @@ int main(int argc, char** argv) {
         for (int i = 0; i < 100 && !fs::exists(sock); ++i) usleep(20000);
         ServiceClient admin(sock, "Сидоров Сергей Сергеевич", testSecret0.c_str(), true);
         if (admin.hasAdmin()) throw runtime_error("Неожиданный администратор.");
-        admin.setupAdmin(); admin.authenticate();
         ServiceClient alice(sock, "Иванов Иван Иванович", testSecret1.c_str()), bob(sock, "Петров Пётр Петрович", testSecret2.c_str());
         alice.registerClient(); bob.registerClient(); alice.authenticate(); bob.authenticate();
+        if (admin.hasAdmin()) throw runtime_error("Клиент назначен администратором при регистрации.");
+        admin.setupAdmin(); admin.authenticate();
         Deposit a{"00000000000000000001", "Иванов Иван Иванович", "Накопительный", "2026-12-01", 10000, 100, 12};
         Deposit b{"00000000000000000002", "Петров Пётр Петрович", "Накопительный", "2026-12-01", 20000, 100, 12};
         alice.add(a); bob.add(b);

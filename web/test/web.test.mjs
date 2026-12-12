@@ -12,15 +12,15 @@ const origin = "http://127.0.0.1:18787";
 let child;
 const password = "Ab" + randomBytes(6).toString("hex");
 const adminPassword = "Cd" + randomBytes(6).toString("hex");
-async function start() {
+async function start(withAdmin = true) {
   child = spawn(process.execPath, ["web/server.mjs"], {
     cwd: path.resolve(fileURLToPath(new URL("../..", import.meta.url))),
     env: {
       ...process.env,
       PORT: "18787",
       BANKVAULT_RUNTIME: root,
-      BANKVAULT_ADMIN_LOGIN: "Сидоров Сергей Сергеевич",
-      BANKVAULT_ADMIN_PASSWORD: adminPassword,
+      BANKVAULT_ADMIN_LOGIN: withAdmin ? "Сидоров Сергей Сергеевич" : "",
+      BANKVAULT_ADMIN_PASSWORD: withAdmin ? adminPassword : "",
     },
     stdio: "pipe",
   });
@@ -92,7 +92,7 @@ test("AES-GCM: подмена зашифрованного состояния о
 });
 test("Браузерный клиент: доступ, валидация, операции и повторный запуск", async () => {
   try {
-    await start();
+    await start(false);
     const a = client(),
       b = client(),
       admin = client();
@@ -193,6 +193,12 @@ test("Браузерный клиент: доступ, валидация, оп�
       (await b.call("deposits/delete", { account: deposit.account })).status,
       400,
     );
+    // Администратор создаётся отдельно после самостоятельной регистрации клиентов.
+    assert.equal((await a.call("me")).user.admin, false);
+    await stop();
+    await start();
+    assert.equal((await a.auth("login", {login: "Иванов Иван Иванович", password})).status, 200);
+    assert.equal((await b.auth("login", {login: "Петров Пётр Петрович", password})).status, 200);
     assert.equal(
       (
         await admin.auth("login", {

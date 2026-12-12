@@ -26,9 +26,12 @@ int main() {
         Key key = deriveKey(testSecret0.c_str(), "test-server-salt");
         ServiceStore store(folder, key);
         clearKey(key);
-        store.setupAdmin("Сидоров Сергей Сергеевич", testSecret1.c_str());
         store.registerClient("Иванов Иван Иванович", testSecret2.c_str());
         store.registerClient("Петров Пётр Петрович", testSecret3.c_str());
+        if (store.hasAdmin()) throw runtime_error("Регистрация клиента создала администратора.");
+        store.setupAdmin("Сидоров Сергей Сергеевич", testSecret1.c_str());
+        if (!store.authenticateAdmin("Сидоров Сергей Сергеевич", testSecret1.c_str()))
+            throw runtime_error("Не удалось отдельно создать администратора после регистрации клиентов.");
         if (!store.authenticate("Иванов Иван Иванович", testSecret2.c_str()) || store.authenticate("Иванов Иван Иванович", testSecret4.c_str()))
             throw runtime_error("Ошибка проверки пароля");
         store.addDeposit("Иванов Иван Иванович", testSecret2.c_str(), {"00000000000000000001", "Иванов Иван Иванович", "Накопительный", "2026-12-01", 10000, 100, 12});
