@@ -1,0 +1,78 @@
+#include "Deposit.h"
+#include <algorithm>
+#include <sstream>
+#include <stdexcept>
+
+using namespace std;
+
+void validate(const Deposit& deposit) {
+    auto digits = [](const string& s) {
+        return all_of(s.begin(), s.end(), [](unsigned char c) {
+            return c >= '0' && c <= '9';
+        });
+    };
+    if (deposit.account.size() != 20 || !digits(deposit.account)) {
+        throw runtime_error("Номер вклада должен содержать 20 цифр.");
+    }
+    for (const auto& s : {deposit.owner, deposit.product}) {
+        if (s.empty() || s.size() > 160 || s.find_first_of("\r\n\t") != string::npos) {
+            throw runtime_error("Фамилия, имя, отчество и продукт: 1–160 байт, без табуляции и переводов строки.");
+        }
+    }
+    if (deposit.opened.size() != 10 || deposit.opened[4] != '-' || deposit.opened[7] != '-' ||
+        !digits(deposit.opened.substr(0, 4) + deposit.opened.substr(5, 2) +
+                deposit.opened.substr(8, 2))) {
+        throw runtime_error("Дата: ГГГГ-ММ-ДД.");
+    }
+    int y = stoi(deposit.opened.substr(0, 4)), m = stoi(deposit.opened.substr(5, 2)),
+        day = stoi(deposit.opened.substr(8, 2));
+    const int days[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    if (y < 1900 || y > 2100 || m < 1 || m > 12) {
+        throw runtime_error("Некорректная дата.");
+    }
+    int max = days[m - 1] + (m == 2 && y % 4 == 0 && (y % 100 != 0 || y % 400 == 0));
+    if (day < 1 || day > max) {
+        throw runtime_error("Такого дня нет в месяце.");
+    }
+    if (deposit.kopecks > 1000000000000ULL || deposit.rateBasisPoints > 10000 ||
+        deposit.months < 1 || deposit.months > 120) {
+        throw runtime_error(
+            "Сумма: 0–10 млрд руб.; ставка: 0–10000 базисных пунктов; срок: 1–120 месяцев.");
+    }
+}
+
+string encode(const Deposit& deposit) {
+    validate(deposit);
+    ostringstream o;
+    o << deposit.account << '\n'
+      << deposit.owner << '\n'
+      << deposit.product << '\n'
+      << deposit.opened << '\n'
+      << deposit.kopecks << '\n'
+      << deposit.rateBasisPoints << '\n'
+      << deposit.months << '\n';
+    return o.str();
+}
+
+Deposit decode(const string& s) {
+    Deposit deposit;
+    istringstream i(s);
+    getline(i, deposit.account);
+    getline(i, deposit.owner);
+    getline(i, deposit.product);
+    getline(i, deposit.opened);
+    if (!(i >> deposit.kopecks >> deposit.rateBasisPoints >> deposit.months)) {
+        throw runtime_error("Повреждённая запись.");
+    }
+    i >> ws;
+    if (!i.eof()) {
+        throw runtime_error("Лишние данные записи.");
+    }
+    validate(deposit);
+    return deposit;
+}
+
+uint64_t projectedInterest(const Deposit& deposit) {
+    validate(deposit);
+    return (deposit.kopecks * deposit.rateBasisPoints * deposit.months + 60000) / 120000;
+}

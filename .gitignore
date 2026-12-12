@@ -1,0 +1,16 @@
+build/
+data/
+*.tmp
+
+container-home/
+bankvault-accounts/
+*.key
+*.bvbackup
+*.security/
+*.versions/
+
+.web-runtime/
+node_modules/
+build-web/
+.env
+.env.*

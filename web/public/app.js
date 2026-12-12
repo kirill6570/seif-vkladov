@@ -1,0 +1,526 @@
+"use strict";
+const $ = (id) => document.getElementById(id);
+const money = (value) =>
+  new Intl.NumberFormat("ru-RU", {
+    style: "currency",
+    currency: "RUB",
+    maximumFractionDigits: 2,
+  }).format(value / 100);
+const date = (value) => value.split("-").reverse().join(".");
+const escape = (value) =>
+  String(value).replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+let user = null,
+  deposits = [],
+  mode = "login",
+  administrator = false,
+  challengeId = "",
+  filters = { minimum: "", sort: "newest" },
+  toastTimer;
+async function api(route, data) {
+  const response = await fetch("/api/" + route, {
+    method: data === undefined ? "GET" : "POST",
+    headers:
+      data === undefined
+        ? {}
+        : { "Content-Type": "application/json", "X-Safe-Request": "1" },
+    body: data === undefined ? undefined : JSON.stringify(data),
+  });
+  const result = await response.json();
+  if (!response.ok) {
+    if (response.status === 401) {
+      user = null;
+      showUser();
+    }
+    throw new Error(result.error || "Не удалось выполнить операцию.");
+  }
+  return result;
+}
+function toast(message) {
+  $("toast").textContent = message;
+  $("toast").hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => ($("toast").hidden = true), 6000);
+}
+async function newChallenge() {
+  try {
+    const value = await api("challenge");
+    challengeId = value.id;
+    $("challenge-question").textContent = value.question;
+    $("auth-form").elements.answer.value = "";
+  } catch (e) {
+    $("challenge-question").textContent =
+      "Проверка недоступна. Обновите страницу.";
+  }
+}
+function setMode(value) {
+  mode = value;
+  $("auth-error").hidden = true;
+  $("auth-form").reset();
+  $("confirm-row").hidden = mode !== "register";
+  $("recovery-row").hidden = mode !== "restore";
+  $("password-hint").hidden = mode === "login";
+  $("otp-row").hidden = mode !== "login";
+  $("forgot").hidden = mode !== "login";
+  $("register").hidden = mode !== "login" || administrator;
+  $("back-login").hidden = mode === "login";
+  $("admin").hidden = mode !== "login";
+  $("admin").textContent = administrator
+    ? "Войти как пользователь"
+    : "Войти как администратор";
+  $("auth-title").textContent =
+    mode === "register"
+      ? "Регистрация"
+      : mode === "restore"
+        ? "Восстановление доступа"
+        : administrator
+          ? "Вход администратора"
+          : "Вход в приложение";
+  $("password-label").textContent =
+    mode === "restore" ? "Новый пароль" : "Пароль";
+  $("auth-submit").textContent =
+    mode === "register"
+      ? "Зарегистрироваться"
+      : mode === "restore"
+        ? "Восстановить доступ"
+        : "Войти";
+  $("auth-description").textContent =
+    mode === "register"
+      ? "Укажите фамилию, имя и отчество без цифр, с одним пробелом между словами."
+      : mode === "restore"
+        ? "Нужен файл с ключом, который вы сохранили заранее."
+        : "Введите данные своей учётной записи.";
+  $("auth-form").elements.password.autocomplete =
+    mode === "login" ? "current-password" : "new-password";
+  newChallenge();
+}
+$("register").onclick = () => {
+  administrator = false;
+  setMode("register");
+};
+$("forgot").onclick = () => setMode("restore");
+$("back-login").onclick = () => setMode("login");
+$("admin").onclick = () => {
+  administrator = !administrator;
+  setMode("login");
+};
+$("show-password").onclick = () => {
+  const field = $("auth-form").elements.password;
+  field.type = field.type === "password" ? "text" : "password";
+  $("show-password").textContent =
+    field.type === "text" ? "Скрыть" : "Показать";
+  $("show-password").setAttribute(
+    "aria-label",
+    field.type === "text" ? "Скрыть пароль" : "Показать пароль",
+  );
+};
+$("auth-form").onsubmit = async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget,
+    button = $("auth-submit");
+  $("auth-error").hidden = true;
+  try {
+    const fields = form.elements,
+      login = fields.login.value,
+      password = fields.password.value;
+    if (!login || !password) throw new Error("Введите логин и пароль.");
+    if (
+      mode !== "login" &&
+      fields.confirm.value !== password &&
+      mode === "register"
+    )
+      throw new Error("Пароли не совпадают.");
+    const data = {
+      login,
+      password,
+      admin: administrator,
+      otp: fields.otp.value,
+      challengeId,
+      answer: fields.answer.value,
+    };
+    if (mode === "restore") {
+      const file = fields.recovery.files[0];
+      if (!file || file.size > 4096)
+        throw new Error("Выберите файл с ключом восстановления.");
+      data.recovery = (await file.text()).trim();
+    }
+    button.disabled = true;
+    const result = await api(
+      mode === "register"
+        ? "register"
+        : mode === "restore"
+          ? "restore"
+          : "login",
+      data,
+    );
+    if (result.user) {
+      user = result.user;
+      form.reset();
+      showUser();
+      await loadDeposits();
+    } else {
+      toast(result.message);
+      setMode("login");
+    }
+  } catch (error) {
+    $("auth-error").textContent = error.message.replace(
+      /^MFA_REQUIRED:\s*/,
+      "",
+    );
+    $("auth-error").hidden = false;
+    await newChallenge();
+  } finally {
+    button.disabled = false;
+  }
+};
+function showUser() {
+  const signed = !!user;
+  $("welcome").hidden = signed;
+  $("dashboard").hidden = !signed;
+  $("identity").hidden = !signed;
+  if (signed) {
+    $("user-name").textContent = user.login;
+    $("dashboard-title").textContent = user.admin ? "Все вклады" : "Мои вклады";
+    $("dashboard-role").textContent = user.admin
+      ? "Администрирование"
+      : "Личный кабинет";
+    $("add").hidden = user.admin;
+  } else {
+    deposits = [];
+    $("deposits").replaceChildren();
+    $("user-name").textContent = "";
+    $("dialog").close();
+    setMode("login");
+  }
+}
+$("logout").onclick = async () => {
+  try {
+    await api("logout", {});
+  } catch (error) {
+    toast(error.message);
+  }
+  user = null;
+  showUser();
+};
+async function loadDeposits() {
+  $("loading").hidden = false;
+  try {
+    deposits = (await api("deposits")).deposits;
+    renderDeposits();
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    $("loading").hidden = true;
+  }
+}
+function interest(d) {
+  return Math.floor(
+    (d.kopecks * d.rateBasisPoints * d.months + 60000) / 120000,
+  );
+}
+function selected() {
+  const query = $("search").value.toLocaleLowerCase("ru");
+  let rows = deposits.filter(
+    (d) =>
+      (d.owner + " " + d.product).toLocaleLowerCase("ru").includes(query) &&
+      d.kopecks >= Math.round(Number(filters.minimum || 0) * 100),
+  );
+  rows.sort(
+    filters.sort === "amount"
+      ? (a, b) => b.kopecks - a.kopecks
+      : filters.sort === "rate"
+        ? (a, b) => b.rateBasisPoints - a.rateBasisPoints
+        : (a, b) => b.opened.localeCompare(a.opened),
+  );
+  return rows;
+}
+function renderDeposits() {
+  $("total").textContent = money(
+    deposits.reduce((sum, d) => sum + d.kopecks, 0),
+  );
+  $("interest").textContent = money(
+    deposits.reduce((sum, d) => sum + interest(d), 0),
+  );
+  $("count").textContent = deposits.length;
+  const rows = selected();
+  $("filter-status").hidden = !filters.minimum;
+  $("filter-status").textContent =
+    `Показаны вклады от ${money(Number(filters.minimum || 0) * 100)}: ${rows.length}`;
+  const container = $("deposits");
+  container.replaceChildren();
+  if (!rows.length) {
+    container.innerHTML = `<div class="panel empty"><h2>${deposits.length ? "Ничего не найдено" : "Вкладов пока нет"}</h2><p>${deposits.length ? "Попробуйте изменить условия поиска или отбора." : user.admin ? "Здесь появятся вклады зарегистрированных пользователей." : "Добавьте первый вклад и сохраните его условия."}</p></div>`;
+    return;
+  }
+  for (const d of rows) {
+    const card = document.createElement("article");
+    card.className = "panel deposit";
+    card.innerHTML = `<div class="deposit-top"><h2>${escape(d.product)}</h2><span>${escape(d.rateBasisPoints / 100)} %</span></div><div class="owner">${escape(d.owner)}</div><div class="amount">${money(d.kopecks)}</div><div class="account">Номер вклада: ${"•".repeat(16)}${escape(d.account.slice(-4))}</div><dl><div><dt>Дата открытия</dt><dd>${date(d.opened)}</dd></div><div><dt>Срок</dt><dd>${d.months} мес.</dd></div><div><dt>Ожидаемый доход</dt><dd>${money(interest(d))}</dd></div><div><dt>Ставка в год</dt><dd>${d.rateBasisPoints / 100} %</dd></div></dl><div class="card-actions"></div>`;
+    const actions = card.querySelector(".card-actions");
+    const add = (text, handler, className = "secondary") => {
+      const button = document.createElement("button");
+      button.textContent = text;
+      button.className = className;
+      button.onclick = handler;
+      actions.append(button);
+    };
+    add("Подробнее", () => showDetails(d));
+    if (!user.admin) {
+      add("Изменить", () => editDeposit(d));
+      add("Удалить", () => deleteDeposit(d), "quiet");
+    }
+    container.append(card);
+  }
+}
+$("search").oninput = renderDeposits;
+function dialog(title, html) {
+  $("dialog-title").textContent = title;
+  $("dialog-body").innerHTML = html;
+  if (!$("dialog").open) $("dialog").showModal();
+}
+$("close-dialog").onclick = () => $("dialog").close();
+function formError(form, error) {
+  let node = form.querySelector(".error");
+  if (!node) {
+    node = document.createElement("div");
+    node.className = "error";
+    node.setAttribute("role", "alert");
+    form.append(node);
+  }
+  node.textContent = error.message;
+}
+function dateMask(input) {
+  input.addEventListener("input", () => {
+    let digits = input.value.replace(/\D/g, "").slice(0, 8);
+    input.value =
+      digits.slice(0, 2) +
+      (digits.length > 2 ? "." + digits.slice(2, 4) : "") +
+      (digits.length > 4 ? "." + digits.slice(4) : "");
+  });
+}
+function editDeposit(d) {
+  dialog(
+    d ? "Изменение вклада" : "Добавление вклада",
+    `<p class="muted">Укажите данные вкладчика и условия вклада.</p><form id="deposit-form" novalidate><div class="form-grid"><label class="wide">Номер вклада — 20 цифр<input name="account" inputmode="numeric" maxlength="20" required ${d ? "readonly" : ""}></label><label class="wide">Фамилия, имя, отчество вкладчика<input name="owner" maxlength="80" required></label><label class="wide">Банковский продукт<input name="product" maxlength="80" required></label><label>Дата открытия — ДД.ММ.ГГГГ<input name="opened" inputmode="numeric" maxlength="10" placeholder="ДД.ММ.ГГГГ" required></label><label>Сумма, ₽<input name="amount" inputmode="decimal" required></label><label>Годовая ставка, %<input name="rate" inputmode="decimal" required></label><label>Срок в месяцах<input name="months" inputmode="numeric" maxlength="3" required></label></div><div class="dialog-actions"><button type="button" class="secondary" id="cancel-deposit">Отмена</button><button class="primary">Сохранить</button></div></form>`,
+  );
+  const form = $("deposit-form"),
+    f = form.elements;
+  f.account.addEventListener(
+    "input",
+    () => (f.account.value = f.account.value.replace(/\D/g, "").slice(0, 20)),
+  );
+  dateMask(f.opened);
+  if (d) {
+    for (const key of ["account", "owner", "product", "months"])
+      f[key].value = d[key];
+    f.opened.value = date(d.opened);
+    f.amount.value = (d.kopecks / 100).toFixed(2);
+    f.rate.value = (d.rateBasisPoints / 100).toFixed(2);
+  } else {
+    f.owner.value = user.login;
+    f.opened.value = date(new Date().toLocaleDateString("sv-SE"));
+  }
+  $("cancel-deposit").onclick = () => $("dialog").close();
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    const submit = form.querySelector("button[type=submit],button.primary");
+    try {
+      const decimal = (value) => {
+        if (!/^\d+(?:[.,]\d{1,2})?$/.test(value))
+          throw new Error(
+            "Введите число без пробелов, не более двух знаков после запятой.",
+          );
+        return Math.round(Number(value.replace(",", ".")) * 100);
+      };
+      if (!/^\d{2}\.\d{2}\.\d{4}$/.test(f.opened.value))
+        throw new Error("Введите дату в формате ДД.ММ.ГГГГ.");
+      if (!/^\d{1,3}$/.test(f.months.value))
+        throw new Error("Введите срок от 1 до 120 месяцев.");
+      const deposit = {
+        account: f.account.value,
+        owner: f.owner.value,
+        product: f.product.value,
+        opened: f.opened.value.split(".").reverse().join("-"),
+        kopecks: decimal(f.amount.value),
+        rateBasisPoints: decimal(f.rate.value),
+        months: Number(f.months.value),
+      };
+      submit.disabled = true;
+      const result = await api("deposits/save", { deposit, edit: !!d });
+      $("dialog").close();
+      toast(result.message);
+      await loadDeposits();
+    } catch (error) {
+      formError(form, error);
+    } finally {
+      submit.disabled = false;
+    }
+  };
+}
+$("add").onclick = () => editDeposit();
+function deleteDeposit(d) {
+  dialog(
+    "Удаление вклада",
+    `<p>Удалить вклад «${escape(d.product)}» на сумму ${money(d.kopecks)}?</p><p class="muted">Запись будет удалена из вашего хранилища.</p><div class="dialog-actions"><button class="secondary" id="delete-no">Нет, оставить</button><button class="danger" id="delete-yes">Да, удалить</button></div>`,
+  );
+  $("delete-no").onclick = () => $("dialog").close();
+  $("delete-yes").onclick = async () => {
+    try {
+      $("delete-yes").disabled = true;
+      await api("deposits/delete", { account: d.account });
+      $("dialog").close();
+      toast("Вклад удалён.");
+      await loadDeposits();
+    } catch (error) {
+      toast(error.message);
+    }
+  };
+}
+function showDetails(d) {
+  dialog(
+    "Сведения о вкладе",
+    `<h3>${escape(d.product)}</h3><p>${escape(d.owner)}</p><p>Сумма: <strong>${money(d.kopecks)}</strong><br>Ставка: ${d.rateBasisPoints / 100} % годовых<br>Срок: ${d.months} мес.<br>Дата открытия: ${date(d.opened)}<br>Ожидаемый доход: ${money(interest(d))}</p><p class="hint">Расчёт по простой процентной ставке без капитализации.</p><button class="secondary" id="history">История изменений</button><div id="history-result"></div>`,
+  );
+  $("history").onclick = async () => {
+    try {
+      const value = await api("history", { account: d.account });
+      $("history-result").replaceChildren();
+      const pre = document.createElement("pre");
+      pre.className = "history";
+      pre.textContent = value.history.join("\n\n") || "Изменений пока нет.";
+      $("history-result").append(pre);
+    } catch (error) {
+      toast(error.message);
+    }
+  };
+}
+$("filters").onclick = () => {
+  dialog(
+    "Отбор и сортировка",
+    `<form id="filter-form" novalidate><label>Минимальная сумма, ₽<input name="minimum" inputmode="decimal"></label><label>Сортировать<select name="sort"><option value="newest">По дате открытия</option><option value="amount">По сумме, сначала больше</option><option value="rate">По ставке, сначала выше</option></select></label><div class="dialog-actions"><button type="button" class="secondary" id="clear-filter">Сбросить</button><button class="primary">Применить</button></div></form>`,
+  );
+  const form = $("filter-form");
+  form.elements.minimum.value = filters.minimum;
+  form.elements.sort.value = filters.sort;
+  $("clear-filter").onclick = () => {
+    filters = { minimum: "", sort: "newest" };
+    $("dialog").close();
+    renderDeposits();
+  };
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    const minimum = form.elements.minimum.value.replace(",", ".");
+    if (minimum && !/^\d+(?:\.\d{1,2})?$/.test(minimum))
+      return formError(
+        form,
+        new Error("Укажите корректную минимальную сумму."),
+      );
+    filters = { minimum, sort: form.elements.sort.value };
+    $("dialog").close();
+    renderDeposits();
+  };
+};
+$("settings").onclick = () => {
+  dialog(
+    "Безопасность",
+    `<p class="muted">После пяти минут бездействия потребуется повторный вход.</p><button class="secondary full" id="verify">Проверить целостность хранилища</button><h3>Ключ восстановления</h3><p class="hint">Сохраните отдельный файл. Он потребуется, если вы забудете пароль. Новый ключ заменяет прежний.</p><form id="recovery-form" novalidate><label>Текущий пароль<input name="password" type="password" autocomplete="current-password"></label><button class="secondary full spaced">Сохранить ключ в файл</button></form><h3>Изменение пароля</h3><form id="password-form" novalidate><label>Текущий пароль<input name="current" type="password" autocomplete="current-password"></label><label>Новый пароль<input name="password" type="password" autocomplete="new-password"></label><p class="hint">От 8 до 16 символов, включая буквы и цифры. Прежние пароли использовать нельзя.</p><label>Повторите новый пароль<input name="confirm" type="password" autocomplete="new-password"></label><div class="dialog-actions"><button class="primary">Изменить пароль</button></div></form>`,
+  );
+  $("verify").onclick = async () => {
+    try {
+      toast((await api("verify", {})).message);
+    } catch (error) {
+      toast(error.message);
+    }
+  };
+  $("recovery-form").onsubmit = async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    try {
+      const result = await api("recovery", {
+        password: form.elements.password.value,
+      });
+      form.reset();
+      const blob = new Blob([result.recovery + "\n"], {
+          type: "text/plain;charset=utf-8",
+        }),
+        url = URL.createObjectURL(blob),
+        link = document.createElement("a");
+      link.href = url;
+      link.download = "Ключ восстановления — Сейф вкладов.txt";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      toast("Ключ подготовлен. Сохраните скачанный файл отдельно.");
+    } catch (error) {
+      formError(form, error);
+    }
+  };
+  $("password-form").onsubmit = async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    try {
+      if (form.elements.password.value !== form.elements.confirm.value)
+        throw new Error("Новые пароли не совпадают.");
+      const result = await api("password", {
+        current: form.elements.current.value,
+        password: form.elements.password.value,
+      });
+      user = null;
+      showUser();
+      toast(result.message);
+    } catch (error) {
+      formError(form, error);
+    }
+  };
+};
+$("report").onclick = () => {
+  dialog(
+    "Отчёт по вкладам",
+    `<form id="report-form" novalidate><p class="hint">Отберите вклады по дате открытия. Отчёт можно распечатать или сохранить в PDF через меню печати браузера.</p><div class="form-grid"><label>Начало периода<input name="from" placeholder="ДД.ММ.ГГГГ" inputmode="numeric" maxlength="10"></label><label>Конец периода<input name="to" placeholder="ДД.ММ.ГГГГ" inputmode="numeric" maxlength="10"></label></div><div class="dialog-actions"><button class="primary">Сформировать</button></div></form><div id="report-result"></div>`,
+  );
+  const form = $("report-form");
+  dateMask(form.elements.from);
+  dateMask(form.elements.to);
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    try {
+      const parse = (value) => {
+        if (!value) return "";
+        if (!/^\d{2}\.\d{2}\.\d{4}$/.test(value))
+          throw new Error("Введите дату в формате ДД.ММ.ГГГГ.");
+        const iso = value.split(".").reverse().join("-");
+        if (
+          Number.isNaN(Date.parse(iso)) ||
+          new Date(iso).toISOString().slice(0, 10) !== iso
+        )
+          throw new Error("Проверьте дату периода.");
+        return iso;
+      };
+      const from = parse(form.elements.from.value),
+        to = parse(form.elements.to.value);
+      if (from && to && from > to)
+        throw new Error("Начало периода позже конца.");
+      const rows = deposits.filter(
+        (d) => (!from || d.opened >= from) && (!to || d.opened <= to),
+      );
+      $("report-result").innerHTML =
+        `<section id="print-report"><h3>Сейф вкладов — отчёт</h3><p>Дата формирования: ${new Date().toLocaleString("ru-RU")}<br>Сформировал: ${escape(user.login)}<br>Период: ${from ? date(from) : "без ограничения"} — ${to ? date(to) : "без ограничения"}</p><div class="table-wrap"><table class="report-table"><thead><tr><th>Продукт</th><th>Дата</th><th>Сумма</th><th>Ставка</th><th>Доход</th></tr></thead><tbody>${rows.map((d) => `<tr><td>${escape(d.product)}</td><td>${date(d.opened)}</td><td>${money(d.kopecks)}</td><td>${d.rateBasisPoints / 100} %</td><td>${money(interest(d))}</td></tr>`).join("")}</tbody></table></div><p>Вкладов: ${rows.length}. Общая сумма: ${money(rows.reduce((s, d) => s + d.kopecks, 0))}.</p><p class="hint">Учебный расчёт. Не является банковской выпиской.</p></section><div class="dialog-actions"><button class="secondary" id="print">Печать / сохранить PDF</button></div>`;
+      $("print").onclick = () => window.print();
+    } catch (error) {
+      formError(form, error);
+    }
+  };
+};
+(async () => {
+  try {
+    user = (await api("me")).user;
+    showUser();
+    if (user) await loadDeposits();
+  } catch (error) {
+    toast("Не удалось подключиться к серверу. Обновите страницу.");
+  }
+})();

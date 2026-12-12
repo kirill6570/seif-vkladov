@@ -1,0 +1,6 @@
+.git
+build*
+.web-runtime
+**/node_modules
+.env*
+*.zip

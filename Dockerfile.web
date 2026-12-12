@@ -1,0 +1,18 @@
+FROM debian:bookworm-slim AS build
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential cmake libssl-dev && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY CMakeLists.txt main.cpp ./
+COPY include ./include
+COPY src ./src
+RUN cmake -S . -B build -DBUILD_TESTING=OFF && cmake --build build --target bankvault_server -j2
+FROM node:22-bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends libssl3 ca-certificates && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY web/package*.json ./web/
+RUN cd web && npm ci --omit=dev
+COPY --from=build /src/build/bankvault_server /app/build-web/bankvault_server
+COPY web ./web
+RUN mkdir /app/.web-runtime && chown node:node /app/.web-runtime
+USER node
+ENV BANKVAULT_BIND=0.0.0.0
+CMD ["node","web/server.mjs"]

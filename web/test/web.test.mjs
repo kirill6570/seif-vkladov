@@ -1,0 +1,243 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { seal, unseal } from "../persistence.mjs";
+const root = await mkdtemp(path.join(tmpdir(), "seif-web-test-"));
+const origin = "http://127.0.0.1:18787";
+let child;
+const password = "Ab" + randomBytes(6).toString("hex");
+async function start() {
+  child = spawn(process.execPath, ["web/server.mjs"], {
+    cwd: path.resolve(new URL("../..", import.meta.url).pathname),
+    env: {
+      ...process.env,
+      PORT: "18787",
+      BANKVAULT_RUNTIME: root,
+      BANKVAULT_ADMIN_LOGIN: "Сидоров Сергей Сергеевич",
+      BANKVAULT_ADMIN_PASSWORD: password,
+    },
+    stdio: "pipe",
+  });
+  let error = "";
+  child.stderr.on("data", (c) => (error += c));
+  for (let i = 0; i < 100; i++) {
+    if (child.exitCode !== null)
+      throw new Error(error || "Не удалось запустить приложение.");
+    try {
+      if ((await fetch(origin + "/healthz")).ok) return;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 60));
+  }
+  throw new Error("Время запуска истекло.");
+}
+async function stop() {
+  if (child?.exitCode === null) {
+    const ended = new Promise((r) => child.once("exit", r));
+    child.kill("SIGTERM");
+    await ended;
+  }
+}
+function client() {
+  let cookie = "";
+  return {
+    async call(route, data, headers = {}) {
+      const response = await fetch(origin + "/api/" + route, {
+        method: data === undefined ? "GET" : "POST",
+        headers: {
+          Cookie: cookie,
+          Origin: origin,
+          "X-Safe-Request": "1",
+          "Content-Type": "application/json",
+          ...headers,
+        },
+        body: data === undefined ? undefined : JSON.stringify(data),
+      });
+      if (response.headers.has("set-cookie"))
+        cookie = response.headers.get("set-cookie").split(";")[0];
+      return { status: response.status, ...(await response.json()) };
+    },
+    async auth(route, extra) {
+      const c = await this.call("challenge"),
+        nums = c.question.match(/\d+/g);
+      return this.call(route, {
+        ...extra,
+        challengeId: c.id,
+        answer: String(+nums[0] + +nums[1]),
+      });
+    },
+  };
+}
+const deposit = {
+  account: "40817810000000000001",
+  owner: "Иванов Иван Иванович",
+  product: "Проверочный вклад",
+  opened: "2026-12-12",
+  kopecks: 12345678,
+  rateBasisPoints: 1250,
+  months: 12,
+};
+test("AES-GCM: подмена зашифрованного состояния обнаруживается", () => {
+  const key = randomBytes(32),
+    plain = Buffer.from("данные"),
+    encrypted = seal(plain, key);
+  assert.deepEqual(unseal(encrypted, key), plain);
+  encrypted[encrypted.length - 1] ^= 1;
+  assert.throws(() => unseal(encrypted, key));
+});
+test("Браузерный клиент: доступ, валидация, операции и повторный запуск", async () => {
+  try {
+    await start();
+    const a = client(),
+      b = client(),
+      admin = client();
+    assert.equal((await a.call("deposits")).status, 401);
+    assert.equal(
+      (await a.auth("register", { login: "Иванов Иван Иванович1", password }))
+        .status,
+      400,
+    );
+    assert.equal(
+      (await a.auth("register", { login: "Иванов  Иван Иванович", password }))
+        .status,
+      400,
+    );
+    assert.equal(
+      (await a.auth("register", { login: "Иванов Иван Иванович", password }))
+        .status,
+      200,
+    );
+    assert.equal(
+      (await a.auth("login", { login: "Иванов Иван Иванович", password }))
+        .status,
+      200,
+    );
+    assert.equal((await a.call("deposits/save", { deposit })).status, 200);
+    assert.equal(
+      (
+        await a.call("deposits/save", {
+          deposit: {
+            ...deposit,
+            account: "40817810000000000002",
+            opened: "2026-02-30",
+          },
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await a.call("deposits/save", {
+          deposit: { ...deposit, owner: "Иван123" },
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await a.call(
+          "deposits/save",
+          { deposit },
+          { Origin: "https://attacker.invalid" },
+        )
+      ).status,
+      403,
+    );
+    assert.equal(
+      (await b.auth("register", { login: "Петров Пётр Петрович", password }))
+        .status,
+      200,
+    );
+    assert.equal(
+      (await b.auth("login", { login: "Петров Пётр Петрович", password }))
+        .status,
+      200,
+    );
+    assert.deepEqual((await b.call("deposits")).deposits, []);
+    assert.equal(
+      (await b.call("deposits/delete", { account: deposit.account })).status,
+      400,
+    );
+    assert.equal(
+      (
+        await admin.auth("login", {
+          login: "Сидоров Сергей Сергеевич",
+          password,
+          admin: true,
+        })
+      ).status,
+      200,
+    );
+    assert.equal((await admin.call("deposits")).deposits.length, 1);
+    assert.equal((await admin.call("deposits/save", { deposit })).status, 400);
+    assert.equal(
+      (
+        await a.call("deposits/save", {
+          deposit: { ...deposit, product: "Обновлённый вклад" },
+          edit: true,
+        })
+      ).status,
+      200,
+    );
+    assert.equal((await a.call("verify", {})).status, 200);
+    await a.call("logout", {});
+    assert.equal((await a.call("deposits")).status, 401);
+    await stop();
+    if (process.env.DATABASE_URL)
+      await rm(root, { recursive: true, force: true });
+    await start();
+    const again = client();
+    const loginResult = await again.auth("login", {
+      login: "Иванов Иван Иванович",
+      password,
+    });
+    assert.equal(loginResult.status, 200, loginResult.error);
+    const rows = (await again.call("deposits")).deposits;
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].product, "Обновлённый вклад");
+    assert.equal(rows[0].kopecks, deposit.kopecks);
+    const recovery = await again.call("recovery", { password });
+    assert.match(recovery.recovery, /^[0-9a-f]{64}$/);
+    const nextPassword = "Cd" + randomBytes(6).toString("hex");
+    assert.equal(
+      (
+        await again.auth("restore", {
+          login: "Иванов Иван Иванович",
+          password: nextPassword,
+          recovery: recovery.recovery,
+        })
+      ).status,
+      200,
+    );
+    assert.equal(
+      (
+        await again.auth("login", {
+          login: "Иванов Иван Иванович",
+          password: nextPassword,
+        })
+      ).status,
+      200,
+    );
+    assert.equal(
+      (
+        await again.call("password", {
+          current: nextPassword,
+          password: nextPassword,
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (await again.call("deposits/delete", { account: deposit.account }))
+        .status,
+      200,
+    );
+    assert.deepEqual((await again.call("deposits")).deposits, []);
+  } finally {
+    await stop();
+    await rm(root, { recursive: true, force: true });
+  }
+});

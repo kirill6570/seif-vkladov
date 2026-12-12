@@ -1,0 +1,21 @@
+[Unit]
+Description=BankVault local deposit service
+After=local-fs.target
+
+[Service]
+Type=simple
+User=bankvault-svc
+Group=bankvault-access
+RuntimeDirectory=bankvault
+RuntimeDirectoryMode=0750
+UMask=0077
+ExecStart=/usr/local/libexec/bankvault/bankvault_server /var/lib/bankvault/store /var/lib/bankvault/server.key /run/bankvault/service.sock
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/bankvault /run/bankvault
+
+[Install]
+WantedBy=multi-user.target

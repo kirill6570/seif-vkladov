@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: seif-vkladov
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile.web
+    healthCheckPath: /healthz
+    envVars:
+      - key: BANKVAULT_MASTER_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: seif-vkladov-storage
+          property: connectionString
+      - key: BANKVAULT_BIND
+        value: 0.0.0.0
+databases:
+  - name: seif-vkladov-storage
+    plan: free
+    region: frankfurt

@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#1b1730" />
+    <meta
+      name="description"
+      content="Сейф вкладов — защищённый учёт банковских вкладов"
+    />
+    <title>Сейф вкладов</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="/"
+        ><img src="/icon.svg" alt="" width="40" height="40" /><span
+          >Сейф вкладов<small>Личный кабинет</small></span
+        ></a
+      >
+      <div id="identity" hidden>
+        <span id="user-name"></span
+        ><button id="logout" class="quiet">Выйти</button>
+      </div>
+    </header>
+    <main>
+      <section id="welcome" class="welcome">
+        <div class="introduction">
+          <span class="eyebrow">Защищённый учёт вкладов</span>
+          <h1>
+            Ваши вклады.<br />
+            В одном месте.
+          </h1>
+          <p>
+            Сохраняйте условия вкладов, рассчитывайте доход и следите за своими
+            накоплениями с телефона или компьютера.
+          </p>
+          <div class="security-note">
+            <span class="shield">✓</span>
+            <p>
+              <strong>Данные под защитой</strong><br />Симметричное шифрование
+              AES-256-GCM и доступ к собственным вкладам.
+            </p>
+          </div>
+          <p class="footnote">
+            Учебное приложение. Для проверки используйте вымышленные данные.
+            Реальные банковские операции не выполняются.
+          </p>
+        </div>
+        <div class="panel auth">
+          <h2 id="auth-title">Вход в приложение</h2>
+          <p id="auth-description" class="muted">
+            Введите данные своей учётной записи.
+          </p>
+          <form id="auth-form" novalidate>
+            <label
+              >Логин — фамилия, имя, отчество<input
+                name="login"
+                autocomplete="username"
+                maxlength="60"
+                required
+            /></label>
+            <label
+              ><span id="password-label">Пароль</span
+              ><span class="password-wrap"
+                ><input
+                  name="password"
+                  type="password"
+                  autocomplete="current-password"
+                  maxlength="32"
+                  required
+                /><button
+                  type="button"
+                  id="show-password"
+                  class="quiet"
+                  aria-label="Показать пароль"
+                >
+                  Показать
+                </button></span
+              ></label
+            >
+            <p id="password-hint" class="hint" hidden>
+              От 8 до 16 символов, включая буквы и цифры.
+            </p>
+            <label id="confirm-row" hidden
+              >Повторите пароль<input
+                name="confirm"
+                type="password"
+                autocomplete="new-password"
+                maxlength="32"
+            /></label>
+            <label id="otp-row"
+              >Код второго фактора, если включён<input
+                name="otp"
+                inputmode="numeric"
+                pattern="[0-9]{6}"
+                maxlength="6"
+                autocomplete="one-time-code"
+            /></label>
+            <label id="recovery-row" hidden
+              >Файл с ключом восстановления<input
+                name="recovery"
+                type="file"
+                accept=".txt,text/plain"
+            /></label>
+            <label
+              ><span id="challenge-question"
+                >Загрузка проверочного вопроса…</span
+              ><input
+                name="answer"
+                inputmode="numeric"
+                autocomplete="off"
+                maxlength="3"
+                required
+            /></label>
+            <div id="auth-error" class="error" role="alert" hidden></div>
+            <button class="primary full" id="auth-submit">Войти</button>
+          </form>
+          <div class="auth-links">
+            <button id="forgot" class="text-button">Забыли пароль?</button
+            ><button id="register" class="secondary full">
+              Зарегистрироваться</button
+            ><button id="admin" class="text-button">
+              Войти как администратор</button
+            ><button id="back-login" class="text-button" hidden>
+              Вернуться ко входу
+            </button>
+          </div>
+        </div>
+      </section>
+      <section id="dashboard" hidden>
+        <div class="page-heading">
+          <div>
+            <span class="eyebrow" id="dashboard-role">Личный кабинет</span>
+            <h1 id="dashboard-title">Мои вклады</h1>
+            <p class="muted">Условия, накопления и ожидаемый доход.</p>
+          </div>
+          <button id="add" class="primary">Добавить вклад</button>
+        </div>
+        <div class="summary">
+          <div class="panel">
+            <span>На вкладах</span><strong id="total">0 ₽</strong>
+          </div>
+          <div class="panel">
+            <span>Ожидаемый доход</span><strong id="interest">0 ₽</strong>
+          </div>
+          <div class="panel">
+            <span>Количество вкладов</span><strong id="count">0</strong>
+          </div>
+        </div>
+        <div class="toolbar">
+          <label class="search"
+            >Поиск по продукту или вкладчику<input
+              id="search"
+              type="search"
+              placeholder="Найти вклад" /></label
+          ><button id="filters" class="secondary">Отбор и сортировка</button
+          ><button id="settings" class="secondary">Безопасность</button
+          ><button id="report" class="secondary">Отчёт</button>
+        </div>
+        <p id="filter-status" class="hint" hidden></p>
+        <div id="deposits" class="deposits"></div>
+        <p id="loading" class="muted" hidden>Загружаем вклады…</p>
+      </section>
+    </main>
+    <footer>Сейф вкладов · Учебная версия</footer>
+    <div id="toast" class="toast" role="status" hidden></div>
+    <dialog id="dialog">
+      <div class="dialog-heading">
+        <h2 id="dialog-title"></h2>
+        <button type="button" id="close-dialog" class="quiet">Закрыть</button>
+      </div>
+      <div id="dialog-body"></div>
+    </dialog>
+  </body>
+</html>
