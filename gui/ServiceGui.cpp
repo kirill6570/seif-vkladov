@@ -14,6 +14,7 @@
 #include <fstream>
 #include <algorithm>
 #include <memory>
+#include <functional>
 #include <stdexcept>
 
 using namespace std;
@@ -290,6 +291,12 @@ unique_ptr<ServiceClient> login(const filesystem::path& socketPath, bool& isAdmi
     gtk_box_pack_start(GTK_BOX(box), textLabel("Сейф вкладов", "brand"), false, false, 0);
     GtkWidget* heading = textLabel(setup ? "Первичная настройка администратора" : "Вход в приложение", "title");
     gtk_box_pack_start(GTK_BOX(box), heading, false, false, 0);
+    GtkWidget* adminNotice = textLabel(setup
+        ? "Создайте личный пароль администратора. Обычные пользователи будут регистрироваться отдельно."
+        : "Введите отдельные логин и личный пароль администратора. Учётная запись пользователя здесь не подойдёт.", "muted");
+    gtk_label_set_line_wrap(GTK_LABEL(adminNotice), true);
+    gtk_label_set_max_width_chars(GTK_LABEL(adminNotice), 44);
+    gtk_box_pack_start(GTK_BOX(box), adminNotice, false, false, 0);
     gtk_box_pack_start(GTK_BOX(box), textLabel("Логин (фамилия, имя, отчество)"), false, false, 0);
     GtkWidget* name = gtk_entry_new(); gtk_box_pack_start(GTK_BOX(box), name, false, false, 0);
     gtk_entry_set_max_length(GTK_ENTRY(name), 60);
@@ -326,9 +333,6 @@ unique_ptr<ServiceClient> login(const filesystem::path& socketPath, bool& isAdmi
     gtk_box_pack_start(GTK_BOX(box), showPassword, false, false, 0);
     GtkWidget* role = gtk_toggle_button_new_with_label("Войти как администратор");
     gtk_box_pack_start(GTK_BOX(box), role, false, false, 0);
-    g_signal_connect(role, "toggled", G_CALLBACK(+[](GtkToggleButton* button, gpointer) {
-        gtk_button_set_label(GTK_BUTTON(button), gtk_toggle_button_get_active(button) ? "Вход администратора выбран" : "Войти как администратор");
-    }), nullptr);
     GtkWidget* back = gtk_button_new_with_label("Вернуться ко входу");
     gtk_box_pack_start(GTK_BOX(box), back, false, false, 0);
     g_signal_connect(back, "clicked", G_CALLBACK(+[](GtkButton*, gpointer d) { gtk_dialog_response(GTK_DIALOG(d), 103); }), dialog);
@@ -339,10 +343,36 @@ unique_ptr<ServiceClient> login(const filesystem::path& socketPath, bool& isAdmi
     gtk_widget_set_visible(loginHint, setup); gtk_widget_hide(back);
     gtk_window_resize(GTK_WINDOW(dialog), 540, 1);
     bool registering = false, recovering = false;
+    function<void()> refreshRole = [&]() {
+        bool adminMode = setup || gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(role));
+        gtk_label_set_text(GTK_LABEL(heading), setup ? "Первичная настройка администратора"
+            : registering ? "Регистрация"
+            : recovering ? (adminMode ? "Восстановление доступа администратора" : "Восстановление доступа")
+            : adminMode ? "Вход администратора" : "Вход в приложение");
+        gtk_label_set_text(GTK_LABEL(passwordLabel), recovering ? "Новый пароль (8–16 символов, буквы и цифры)"
+            : setup ? "Пароль администратора (8–16 символов, буквы и цифры)"
+            : registering ? "Пароль (8–16 символов, буквы и цифры)"
+            : adminMode ? "Пароль администратора" : "Пароль");
+        gtk_button_set_label(GTK_BUTTON(role), adminMode ? "Войти как пользователь" : "Войти как администратор");
+        gtk_widget_set_visible(adminNotice, adminMode && !registering);
+        if (registration) gtk_widget_set_visible(registration, !adminMode && !registering && !recovering);
+    };
+    function<void()> changeRole = [&]() {
+        refreshRole();
+        // Пароль одного режима не переносится в другой.
+        gtk_entry_set_text(GTK_ENTRY(secret), "");
+        gtk_entry_set_text(GTK_ENTRY(repeat), "");
+        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(showPassword), false);
+        gtk_window_resize(GTK_WINDOW(dialog), 540, 1);
+        gtk_widget_grab_focus(secret);
+    };
+    g_signal_connect(role, "toggled", G_CALLBACK(+[](GtkToggleButton*, gpointer data) {
+        (*static_cast<function<void()>*>(data))();
+    }), &changeRole);
     auto setMode = [&](bool registrationMode, bool recoveryMode) {
         registering = registrationMode; recovering = recoveryMode;
-        gtk_label_set_text(GTK_LABEL(heading), setup ? "Первичная настройка администратора" : registering ? "Регистрация" : recovering ? "Восстановление доступа" : "Вход в приложение");
-        gtk_label_set_text(GTK_LABEL(passwordLabel), recovering ? "Новый пароль (8–16 символов, буквы и цифры)" : (setup || registering) ? "Пароль (8–16 символов, буквы и цифры)" : "Пароль");
+        if (registering) gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(role), false);
+        refreshRole();
         gtk_button_set_label(GTK_BUTTON(gtk_dialog_get_widget_for_response(GTK_DIALOG(dialog), GTK_RESPONSE_ACCEPT)), setup ? "Создать администратора" : registering ? "Создать учётную запись" : recovering ? "Восстановить доступ" : "Войти");
         gtk_widget_set_visible(loginHint, setup || registering);
         gtk_widget_set_visible(repeatLabel, setup || registering || recovering);
@@ -350,13 +380,13 @@ unique_ptr<ServiceClient> login(const filesystem::path& socketPath, bool& isAdmi
         gtk_widget_set_visible(role, !setup && !registering);
         gtk_widget_set_visible(back, !setup && (registering || recovering));
         if (forgot) gtk_widget_set_visible(forgot, !registering && !recovering);
-        if (registration) gtk_widget_set_visible(registration, !registering && !recovering);
         gtk_entry_set_text(GTK_ENTRY(secret), ""); gtk_entry_set_text(GTK_ENTRY(repeat), "");
         gtk_entry_set_max_length(GTK_ENTRY(secret), setup || registering || recovering ? 16 : 256);
         gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(showPassword), false);
         gtk_window_resize(GTK_WINDOW(dialog), 540, 1);
         gtk_widget_grab_focus(name);
     };
+    refreshRole();
     unique_ptr<ServiceClient> result;
     while (true) {
         int response = gtk_dialog_run(GTK_DIALOG(dialog));

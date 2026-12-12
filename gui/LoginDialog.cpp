@@ -107,6 +107,7 @@ bool requestLogin(GtkWindow* parent, Auth& auth, Key& key,
     auto updateRole = [&]() {
         if (!roleButton) return;
         gtk_label_set_text(GTK_LABEL(heading), adminMode ? "Вход администратора" : "Вход в приложение");
+        gtk_label_set_text(GTK_LABEL(passwordLabel), adminMode ? "Пароль администратора (от 8 до 16 символов)" : "Пароль (от 8 до 16 символов)");
         gtk_button_set_label(GTK_BUTTON(roleButton), adminMode ? "Вернуться ко входу" : "Войти как администратор");
         gtk_widget_show(registerButton);
         gtk_button_set_label(GTK_BUTTON(registerButton), adminMode ? "Создать отдельную базу" : "Зарегистрироваться");

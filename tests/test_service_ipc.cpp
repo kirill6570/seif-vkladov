@@ -45,6 +45,25 @@ int main(int argc, char** argv) {
         Deposit a{"00000000000000000001", "Иванов Иван Иванович", "Вклад", "2026-12-01", 10000, 100, 12};
         Deposit b{"00000000000000000002", "Петров Пётр Петрович", "Вклад", "2026-12-01", 20000, 100, 12};
         alice.add(a); bob.add(b);
+        // Повторный вход клиента и перезапуск сервера не должны удалять вклады.
+        {
+            ServiceClient reopened(sock, "Иванов Иван Иванович", testSecret1.c_str());
+            reopened.authenticate();
+            auto records = reopened.list();
+            if (records.size() != 1 || records[0].account != a.account || records[0].kopecks != a.kopecks)
+                throw runtime_error("Вклад не сохранился после повторного входа.");
+        }
+        kill(server, SIGTERM); waitpid(server, nullptr, 0); server = -1;
+        fs::remove(sock);
+        server = fork();
+        if (server == 0) { execl(argv[1], argv[1], data.c_str(), key.c_str(), sock.c_str(), nullptr); _exit(127); }
+        if (server < 0) throw runtime_error("Не удалось перезапустить сервер.");
+        for (int i = 0; i < 100 && !fs::exists(sock); ++i) usleep(20000);
+        alice.authenticate(); bob.authenticate(); admin.authenticate();
+        auto reopenedRecords = alice.list();
+        if (reopenedRecords.size() != 1 || reopenedRecords[0].account != a.account ||
+            reopenedRecords[0].kopecks != a.kopecks || admin.list().size() != 2)
+            throw runtime_error("Вклады не сохранились после перезапуска сервера.");
         Deposit found;
         if (!alice.find(a.account, found) || found.account != a.account || bob.find(a.account, found) || !admin.find(a.account, found))
             throw runtime_error("Ошибка поиска и разграничения доступа.");
@@ -62,6 +81,10 @@ int main(int argc, char** argv) {
         denied = false;
         try { fakeAdmin.list(); } catch (const exception&) { denied = true; }
         if (!denied) throw runtime_error("Клиент получил доступ администратора.");
+        ServiceClient borrowedPassword(sock, "Сидоров Сергей Сергеевич", testSecret1.c_str(), true);
+        denied = false;
+        try { borrowedPassword.authenticate(); } catch (const exception&) { denied = true; }
+        if (!denied) throw runtime_error("Пароль клиента принят для учётной записи администратора.");
         string recovery = alice.createRecovery();
         ServiceClient restored(sock, "Иванов Иван Иванович", testSecret3.c_str());
         denied = false;

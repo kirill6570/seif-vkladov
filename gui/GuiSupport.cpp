@@ -28,9 +28,23 @@ void setMargins(GtkWidget* widget, int value) {
     gtk_widget_set_margin_bottom(widget, value);
 }
 
+string userErrorMessage(const string& text) {
+    for (const string& prefix : {string("SESSION_EXPIRED: "), string("MFA_REQUIRED: ")}) {
+        if (text.rfind(prefix, 0) == 0) return text.substr(prefix.size());
+    }
+    if (text.rfind("filesystem error:", 0) == 0) {
+        return "Не удалось выполнить операцию с файлом. Проверьте доступ к файлам и свободное место.";
+    }
+    for (unsigned char c : text) {
+        if (c == 0xd0 || c == 0xd1) return text;
+    }
+    return "Не удалось выполнить операцию. Проверьте введённые данные и повторите попытку.";
+}
+
 void notify(GtkWindow* parent, const string& text, bool error) {
+    const string message = error ? userErrorMessage(text) : text;
     GtkWidget* dialog = gtk_message_dialog_new(parent, GTK_DIALOG_MODAL,
-        error ? GTK_MESSAGE_ERROR : GTK_MESSAGE_INFO, GTK_BUTTONS_NONE, "%s", text.c_str());
+        error ? GTK_MESSAGE_ERROR : GTK_MESSAGE_INFO, GTK_BUTTONS_NONE, "%s", message.c_str());
     GtkWidget* area = gtk_message_dialog_get_message_area(GTK_MESSAGE_DIALOG(dialog));
     GList* labels = gtk_container_get_children(GTK_CONTAINER(area));
     for (GList* item = labels; item; item = item->next) {

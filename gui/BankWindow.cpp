@@ -340,7 +340,7 @@ void BankWindow::dispatch(WindowAction action) {
             break;
         }
     } catch (const exception& error) {
-        setStatus(error.what());
+        setStatus(userErrorMessage(error.what()));
         if (demoScreens.empty()) {
             notify(GTK_WINDOW(window), error.what(), true);
         } else {

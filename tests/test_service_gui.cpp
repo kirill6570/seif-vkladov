@@ -59,7 +59,7 @@ gboolean captureDialog(gpointer data) {
 void findWidgets(GtkWidget* widget, vector<GtkWidget*>& entries, GtkWidget*& role) {
     if (GTK_IS_ENTRY(widget)) entries.push_back(widget);
     if (GTK_IS_TOGGLE_BUTTON(widget) && gtk_button_get_label(GTK_BUTTON(widget)) &&
-        (string(gtk_button_get_label(GTK_BUTTON(widget))) == "Войти как администратор" || string(gtk_button_get_label(GTK_BUTTON(widget))) == "Вход администратора выбран")) role = widget;
+        (string(gtk_button_get_label(GTK_BUTTON(widget))) == "Войти как администратор" || string(gtk_button_get_label(GTK_BUTTON(widget))) == "Войти как пользователь")) role = widget;
     if (GTK_IS_CONTAINER(widget)) {
         GList* children = gtk_container_get_children(GTK_CONTAINER(widget));
         for (GList* it = children; it; it = it->next) findWidgets(GTK_WIDGET(it->data), entries, role);
@@ -74,9 +74,9 @@ gboolean submitLogin(gpointer data) {
         if (!GTK_IS_DIALOG(dialog) || !gtk_widget_get_visible(dialog)) continue;
         vector<GtkWidget*> entries; GtkWidget* role = nullptr; findWidgets(dialog, entries, role);
         if (entries.size() < 2 || !role) continue;
+        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(role), credentials->admin);
         gtk_entry_set_text(GTK_ENTRY(entries[0]), credentials->name);
         gtk_entry_set_text(GTK_ENTRY(entries[1]), credentials->password);
-        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(role), credentials->admin);
         gtk_dialog_response(GTK_DIALOG(dialog), GTK_RESPONSE_ACCEPT);
         g_list_free(windows); return G_SOURCE_REMOVE;
     }
@@ -212,9 +212,9 @@ gboolean captureFlow(gpointer data) {
             vector<GtkWidget*> entries; GtkWidget* role = nullptr; findWidgets(widget, entries, role);
             if (entries.size() < 2 || !role) continue;
             if (!capture->prepared) {
+                gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(role), capture->credentials.admin);
                 gtk_entry_set_text(GTK_ENTRY(entries[0]), capture->credentials.name);
                 gtk_entry_set_text(GTK_ENTRY(entries[1]), capture->credentials.password);
-                gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(role), capture->credentials.admin);
                 capture->prepared = true;
                 g_list_free(windows); return G_SOURCE_CONTINUE;
             }

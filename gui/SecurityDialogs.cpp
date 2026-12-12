@@ -37,7 +37,7 @@ optional<string> askSecret(GtkWindow* parent, const string& title, const string&
 void authenticateWithCode(ServiceClient& client, GtkWindow* parent) {
     try { client.authenticate(); return; } catch (const exception& e) { if (string(e.what()).find("MFA_REQUIRED:") != 0) throw; }
     for (;;) {
-        auto code = askSecret(parent, "Подтверждение входа", "Введите новый шестизначный код из приложения-аутентификатора.", false, true);
+        auto code = askSecret(parent, "Подтверждение входа", "Откройте приложение с кодами подтверждения на телефоне и введите шесть цифр.", false, true);
         if (!code) throw runtime_error("Вход отменён.");
         SecretGuard guard(*code);
         try { client.authenticate(*code); return; } catch (const exception& e) { if (string(e.what()).find("MFA_REQUIRED:") != 0) throw; notify(parent, "Неверный или уже использованный код. Дождитесь нового кода.", true); }
