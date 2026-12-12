@@ -168,18 +168,16 @@ function challenge() {
   const id = randomBytes(24).toString("hex"),
     a = randomInt(2, 10),
     b = randomInt(2, 10);
-  challenges.set(id, { answer: String(a + b), expires: Date.now() + 180000 });
+  challenges.set(id, { answer: String(a + b), expires: Date.now() + 15 * 60 * 1000 });
   return { id, question: `Сколько будет ${a} + ${b}?` };
 }
 function checkChallenge(data) {
   const saved = challenges.get(data.challengeId);
   challenges.delete(data.challengeId);
-  if (
-    !saved ||
-    saved.expires < Date.now() ||
-    String(data.answer) !== saved.answer
-  )
-    throw new Error("Ответ на проверочный вопрос неверный или устарел.");
+  if (!saved || saved.expires < Date.now())
+    throw new Error("Проверочный вопрос устарел. Введите ответ на новый вопрос. Логин и пароль сохранены.");
+  if (String(data.answer) !== saved.answer)
+    throw new Error("Неверный ответ. Введите ответ на новый проверочный вопрос.");
 }
 function credentials(data) {
   if (
