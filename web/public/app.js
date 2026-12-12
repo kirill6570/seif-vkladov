@@ -547,3 +547,11 @@ $("report").onclick = () => {
     toast("Не удалось подключиться к серверу. Обновите страницу.");
   }
 })();
+
+// Высота окна учитывает экранную клавиатуру и панели мобильного браузера.
+if (window.visualViewport) {
+  const updateViewport = () => document.documentElement.style.setProperty(
+    "--viewport-height", `${Math.round(window.visualViewport.height)}px`);
+  window.visualViewport.addEventListener("resize", updateViewport);
+  updateViewport();
+}

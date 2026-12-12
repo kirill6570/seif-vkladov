@@ -13,13 +13,22 @@
 * {
   box-sizing: border-box;
 }
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scrollbar-gutter: stable;
+}
 body {
   margin: 0;
+  min-width: 280px;
+  min-height: 100vh;
+  min-height: 100svh;
 }
 button,
 input,
 select {
   font: inherit;
+  touch-action: manipulation;
 }
 button,
 a,
@@ -48,6 +57,8 @@ select:focus {
 }
 input,
 select {
+  min-width: 0;
+  font-size: 16px;
   width: 100%;
   min-height: 48px;
   background: #1c182a;
@@ -126,7 +137,7 @@ main {
 }
 .welcome {
   display: grid;
-  grid-template-columns: 1fr 450px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 450px);
   gap: 72px;
   align-items: start;
 }
@@ -300,7 +311,7 @@ main {
 }
 .deposits {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
 }
 .deposit {
@@ -333,7 +344,7 @@ main {
 }
 .deposit dl {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px;
   font-size: 0.9rem;
 }
@@ -396,7 +407,7 @@ dialog::backdrop {
 }
 .form-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0 16px;
 }
 .form-grid .wide {
@@ -460,7 +471,7 @@ footer {
 }
 @media (max-width: 900px) {
   .welcome {
-    grid-template-columns: 1fr 420px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
     gap: 30px;
   }
   .introduction h1 {
@@ -546,7 +557,7 @@ footer {
     font-size: 0.9rem;
   }
   .summary {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 10px;
     margin-bottom: 22px;
   }
@@ -600,6 +611,107 @@ footer {
     flex-wrap: wrap;
   }
 }
+/* Общие ограничения предотвращают переполнение длинными именами и числами. */
+.welcome > *, .summary > *, .deposits > *, .form-grid > *,
+.deposit-top > *, .deposit dl > *, .dialog-heading > *, .page-heading > * {
+  min-width: 0;
+}
+p, label, .owner, .hint, .error, dd, #user-name {
+  overflow-wrap: anywhere;
+}
+button { white-space: normal; }
+.deposit .amount { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.deposit-top > span { flex-shrink: 0; white-space: nowrap; color: var(--accent); }
+.table-wrap { -webkit-overflow-scrolling: touch; }
+dialog {
+  max-height: calc(100vh - 32px);
+  max-height: calc(var(--viewport-height, 100dvh) - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-padding-block: 20px;
+}
+.dialog-heading {
+  position: sticky;
+  top: -26px;
+  margin-top: -1px;
+  padding-block: 8px;
+  background: var(--surface);
+  z-index: 1;
+}
+body:has(dialog[open]) { overflow: hidden; }
+@media (max-width: 800px) {
+  .welcome { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .introduction { padding-top: 0; }
+  .introduction h1 { font-size: 2rem; margin-bottom: 12px; }
+  .introduction h1 br { display: none; }
+  .introduction > p { max-width: none; }
+  .security-note { margin: 16px 0 0; }
+  .introduction .footnote { display: none; }
+}
+@media (max-width: 700px) {
+  .top {
+    padding-top: max(12px, env(safe-area-inset-top));
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+    min-height: 72px;
+    flex-wrap: wrap;
+  }
+  main {
+    padding-top: 22px;
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+  footer { padding-bottom: max(22px, env(safe-area-inset-bottom)); }
+  .welcome { gap: 20px; }
+  .introduction h1 { font-size: clamp(1.65rem, 6.5vw, 2rem); }
+  .introduction > p { line-height: 1.5; }
+  .security-note { gap: 10px; margin: 14px 0 0; }
+  .shield { width: 30px; height: 34px; border-radius: 10px; }
+  .security-note p { font-size: .85rem; }
+  .auth { padding: 20px; }
+  .auth h2 { font-size: 1.35rem; }
+  .auth-links { gap: 4px; }
+  label { font-size: .9rem; }
+  button, .card-actions button, .text-button { min-height: 48px; }
+  .password-wrap button { min-height: 44px; }
+  .search { min-width: 0; }
+  .toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .toolbar .search { grid-column: 1 / -1; }
+  .toolbar button { font-size: .87rem; padding: 10px; }
+  .toolbar button:last-child { grid-column: 1 / -1; }
+  .card-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card-actions button:first-child { grid-column: 1 / -1; }
+  .card-actions button { font-size: .9rem; }
+  .dialog-heading { top: -20px; gap: 8px; align-items: center; }
+  .dialog-heading h2 { font-size: 1.2rem; padding-top: 0; margin-bottom: 0; }
+  .dialog-heading button { flex-shrink: 0; }
+  .dialog-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .dialog-actions .primary { grid-row: 1; }
+  dialog {
+    width: calc(100% - 20px);
+    max-width: 600px;
+    padding: 20px;
+    border-radius: 16px;
+    max-height: calc(var(--viewport-height, 100dvh) - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  .toast { bottom: max(16px, env(safe-area-inset-bottom)); font-size: .92rem; padding: 12px 16px; }
+}
+@media (max-width: 360px) {
+  main { padding-inline: 12px; }
+  .auth, .deposit { padding: 17px; }
+  .brand { font-size: .98rem; }
+  .page-heading { flex-wrap: wrap; gap: 12px; }
+  .page-heading > button { max-width: none; width: 100%; }
+  .summary { grid-template-columns: minmax(0, 1fr); }
+  .summary .panel { padding: 14px; }
+  .summary .panel:last-child { grid-column: auto; }
+  .deposit .amount { font-size: 1.5rem; }
+  .deposit dl { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; }
+}
 @media print {
   body {
     background: white;
@@ -611,7 +723,8 @@ footer {
   .toast {
     display: none;
   }
-  dialog {
+  dialog:not([open]) { display: none !important; }
+  dialog[open] {
     position: static;
     display: block !important;
     background: white;
