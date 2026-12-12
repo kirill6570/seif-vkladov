@@ -11,6 +11,7 @@ import {
 import { spawn } from "node:child_process";
 import { request, decodeDeposit, encodeDeposit } from "./ipc.mjs";
 import { openPersistence } from "./persistence.mjs";
+import { waitForPreviousInstance } from "./startup.mjs";
 
 process.umask(0o077);
 const directory = path.dirname(fileURLToPath(import.meta.url));
@@ -44,7 +45,9 @@ if (process.env.BANKVAULT_MASTER_KEY) {
 if (master.length !== 32) throw new Error("Некорректный ключ сервера.");
 await fs.writeFile(keyPath, master, { mode: 0o600 });
 await fs.chmod(keyPath, 0o600);
-const persistence = await openPersistence(durable, master);
+const persistence = await openPersistence(durable, master,
+  process.env.RENDER ? () => waitForPreviousInstance(
+    Number(process.env.PORT || 8787), process.env.BANKVAULT_BIND || "127.0.0.1") : undefined);
 master.fill(0);
 const binary =
   process.env.BANKVAULT_SERVER ||

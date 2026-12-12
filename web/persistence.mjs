@@ -19,7 +19,7 @@ export function unseal(bytes, key) {
   cipher.setAuthTag(bytes.subarray(12, 28));
   return Buffer.concat([cipher.update(bytes.subarray(28)), cipher.final()]);
 }
-export async function openPersistence(root, master) {
+export async function openPersistence(root, master, onWait) {
   if (!process.env.DATABASE_URL) {
     if (process.env.RENDER)
       throw new Error("Для Render необходимо подключить PostgreSQL.");
@@ -28,13 +28,31 @@ export async function openPersistence(root, master) {
   const { Client } = await import("pg");
   const client = new Client({ connectionString: process.env.DATABASE_URL });
   await client.connect();
-  const lock = await client.query(
-    "SELECT pg_try_advisory_lock(734981265) AS locked",
-  );
-  if (!lock.rows[0].locked) {
+  let stopWaiting;
+  try {
+    for (let attempt = 0; ; ++attempt) {
+      const lock = await client.query("SELECT pg_try_advisory_lock(734981265) AS locked");
+      if (lock.rows[0].locked) break;
+      if (!onWait || attempt >= 480)
+        throw new Error("Другой экземпляр приложения уже использует хранилище.");
+      if (!stopWaiting) {
+        // До передачи управления проверяем ключ на последней сохранённой копии.
+        const current = await client.query("SELECT payload FROM seif_web_state WHERE id=1");
+        if (current.rows.length) {
+          const checkKey = Buffer.from(hkdfSync("sha256", master, Buffer.from("seif-vkladov"), Buffer.from("web-snapshot"), 32));
+          try { JSON.parse(unseal(current.rows[0].payload, checkKey)); }
+          finally { checkKey.fill(0); }
+        }
+        stopWaiting = await onWait();
+      }
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+  } catch (error) {
+    if (stopWaiting) await stopWaiting();
     await client.end();
-    throw new Error("Другой экземпляр приложения уже использует хранилище.");
+    throw error;
   }
+  if (stopWaiting) await stopWaiting();
   await client.query(
     "CREATE TABLE IF NOT EXISTS seif_web_state (id integer PRIMARY KEY CHECK (id=1), payload bytea NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())",
   );
