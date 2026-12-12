@@ -10,6 +10,7 @@ const root = await mkdtemp(path.join(tmpdir(), "seif-web-test-"));
 const origin = "http://127.0.0.1:18787";
 let child;
 const password = "Ab" + randomBytes(6).toString("hex");
+const adminPassword = "Cd" + randomBytes(6).toString("hex");
 async function start() {
   child = spawn(process.execPath, ["web/server.mjs"], {
     cwd: path.resolve(new URL("../..", import.meta.url).pathname),
@@ -18,7 +19,7 @@ async function start() {
       PORT: "18787",
       BANKVAULT_RUNTIME: root,
       BANKVAULT_ADMIN_LOGIN: "Сидоров Сергей Сергеевич",
-      BANKVAULT_ADMIN_PASSWORD: password,
+      BANKVAULT_ADMIN_PASSWORD: adminPassword,
     },
     stdio: "pipe",
   });
@@ -115,6 +116,21 @@ test("Браузерный клиент: доступ, валидация, оп�
         .status,
       200,
     );
+    const unauthorizedAdmin = client();
+    assert.equal(
+      (await unauthorizedAdmin.auth("login", {
+        login: "Иванов Иван Иванович", password, admin: true,
+      })).status,
+      400,
+      "Учётная запись пользователя не должна открывать режим администратора",
+    );
+    assert.equal(
+      (await unauthorizedAdmin.auth("login", {
+        login: "Сидоров Сергей Сергеевич", password, admin: true,
+      })).status,
+      400,
+      "Пароль пользователя не должен подходить к учётной записи администратора",
+    );
     assert.equal((await a.call("deposits/save", { deposit })).status, 200);
     assert.equal(
       (
@@ -165,7 +181,7 @@ test("Браузерный клиент: доступ, валидация, оп�
       (
         await admin.auth("login", {
           login: "Сидоров Сергей Сергеевич",
-          password,
+          password: adminPassword,
           admin: true,
         })
       ).status,

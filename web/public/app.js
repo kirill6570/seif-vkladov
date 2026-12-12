@@ -82,7 +82,7 @@ function setMode(value) {
           ? "Вход администратора"
           : "Вход в приложение";
   $("password-label").textContent =
-    mode === "restore" ? "Новый пароль" : "Пароль";
+    mode === "restore" ? "Новый пароль" : administrator ? "Пароль администратора" : "Пароль";
   $("auth-submit").textContent =
     mode === "register"
       ? "Зарегистрироваться"
@@ -94,7 +94,9 @@ function setMode(value) {
       ? "Укажите фамилию, имя и отчество без цифр, с одним пробелом между словами."
       : mode === "restore"
         ? "Нужен файл с ключом, который вы сохранили заранее."
-        : "Введите данные своей учётной записи.";
+        : administrator
+          ? "Используйте отдельные логин и личный пароль администратора. Учётная запись пользователя здесь не подойдёт."
+          : "Введите данные своей учётной записи.";
   $("auth-form").elements.password.autocomplete =
     mode === "login" ? "current-password" : "new-password";
   newChallenge();
