@@ -62,13 +62,16 @@ Deposit inputDeposit(const string& account) {
         Deposit deposit;
         deposit.account = account.empty() ? ask("Номер вклада (20 цифр): ") : account;
         deposit.owner = ask("Фамилия, имя, отчество: ");
-        deposit.product = ask("Продукт: ");
+        const auto& products = bankProducts();
+        for (size_t i = 0; i < products.size(); ++i)
+            cout << i + 1 << ". " << products[i] << '\n';
+        deposit.product = products[number("Номер банковского продукта: ", 1, products.size()) - 1];
         deposit.opened = ask("Дата открытия ГГГГ-ММ-ДД: ");
-        deposit.kopecks = number("Сумма в копейках: ", 0, 1000000000000ULL);
+        deposit.kopecks = number("Сумма в копейках: ", 1, 1000000000000ULL);
         deposit.rateBasisPoints = number("Ставка в базисных пунктах (1000 = 10%): ", 0, 10000);
         deposit.months = number("Срок в месяцах: ", 1, 120);
         try {
-            validate(deposit);
+            validateInput(deposit);
             return deposit;
         } catch (const exception& e) {
             cout << e.what() << " Повторите запись.\n";

@@ -33,7 +33,7 @@ int main(int argc, char** argv) {
         Key key{};
         BankStore store(root / "deposits.bin", key);
         store.create();
-        store.add({"00000000000000000001", "Проверка", "Вклад", "2026-11-30", 12345, 1000, 12});
+        store.add({"00000000000000000001", "Проверка", "Накопительный", "2026-11-30", 12345, 1000, 12});
         filesystem::create_hard_link(root / "deposits.bin", root / "alias.bin");
         mustFail([&] { store.exportMinimum(root / "alias.bin", 0); });
         Deposit found;

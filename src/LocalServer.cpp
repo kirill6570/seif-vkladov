@@ -67,9 +67,10 @@ void process(int fd, ServiceStore& store) {
         const set<string> adminOnly{"ALL", "ADMIN_LOGIN", "SETUP_ADMIN", "CREATE_ADMIN_RECOVERY", "RESTORE_ADMIN", "CHANGE_ADMIN", "EXPORT_ADMIN", "VERIFY_ADMIN", "FIND_ADMIN", "SELECTED_ADMIN", "JOURNAL", "BACKUP", "RESTORE_BACKUP", "ROTATE_KEY"};
         const set<string> clientOnly{"LOGIN", "REGISTER", "ADD", "UPDATE", "DELETE", "CREATE_RECOVERY", "RESTORE", "CHANGE", "EXPORT", "VERIFY", "FIND", "SELECTED", "LIST"};
         if ((adminOnly.count(command) && !admin) || (clientOnly.count(command) && admin)) throw runtime_error("Недостаточно прав для операции.");
-        const set<string> publicCommands{"HAS_ADMIN", "SETUP_ADMIN", "REGISTER", "LOGIN", "ADMIN_LOGIN", "RESTORE", "RESTORE_ADMIN"};
+        const set<string> publicCommands{"PRODUCTS", "HAS_ADMIN", "SETUP_ADMIN", "REGISTER", "LOGIN", "ADMIN_LOGIN", "RESTORE", "RESTORE_ADMIN"};
         if (!publicCommands.count(command)) store.authorize(login, password, admin, token);
         auto dispatch = [&]() -> vector<string> {
+            if (command == "PRODUCTS") return bankProducts();
             if (command == "HAS_ADMIN") return {store.hasAdmin() ? "1" : "0"};
             if (command == "LOGIN" || command == "ADMIN_LOGIN") return {store.startSession(login, password, admin, argument)};
             if (command == "LOGOUT") { store.endSession(token); return {}; }

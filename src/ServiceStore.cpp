@@ -173,6 +173,7 @@ void ServiceStore::requireAdmin(const string& login, const string& password) con
 
 void ServiceStore::addDeposit(const string& login, const string& password, const Deposit& deposit) {
     requireClient(login, password);
+    validateInput(deposit);
     for (const auto& entry : fs::directory_iterator(root)) {
         if (!entry.is_directory() || !fs::exists(entry.path() / "account.bin")) continue;
         Deposit existing;
@@ -185,6 +186,7 @@ void ServiceStore::addDeposit(const string& login, const string& password, const
 
 void ServiceStore::updateDeposit(const string& login, const string& password, const Deposit& deposit) {
     requireClient(login, password);
+    validateInput(deposit);
     BankStore store(accountPath(login) / "deposits.bin", key); Deposit before;
     if (!store.find(deposit.account, before)) throw runtime_error("Вклад не найден.");
     store.update(deposit);

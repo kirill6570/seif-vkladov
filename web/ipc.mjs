@@ -95,14 +95,6 @@ export function encodeDeposit(d) {
   for (const field of ["account", "owner", "product", "opened"])
     if (typeof d[field] !== "string" || /[\r\n\t\0]/.test(d[field]))
       throw new Error("Проверьте поля вклада.");
-  if (
-    !/^[А-ЯЁ][а-яё]+(?:-[А-ЯЁ][а-яё]+)? [А-ЯЁ][а-яё]+(?:-[А-ЯЁ][а-яё]+)? [А-ЯЁ][а-яё]+(?:-[А-ЯЁ][а-яё]+)?$/u.test(
-      d.owner,
-    )
-  )
-    throw new Error(
-      "Укажите фамилию, имя и отчество с заглавных букв, через один пробел.",
-    );
   for (const field of ["kopecks", "rateBasisPoints", "months"])
     if (!Number.isSafeInteger(d[field]) || d[field] < 0)
       throw new Error("Сумма, ставка и срок должны быть корректными числами.");

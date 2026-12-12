@@ -34,7 +34,7 @@ gboolean submit(gpointer data) {
         for (GList* child = direct; child; child = child->next) {
             GtkWidget* widget = GTK_WIDGET(child->data);
             if (!gtk_widget_get_visible(widget)) continue;
-            if (GTK_IS_LABEL(widget) && string(gtk_label_get_text(GTK_LABEL(widget))).find("Пароль (от 8 до 16") == 0) { passwordLabel = true; continue; }
+            if (GTK_IS_LABEL(widget) && (string(gtk_label_get_text(GTK_LABEL(widget))).find("Пароль (от 8 до 16") == 0 || string(gtk_label_get_text(GTK_LABEL(widget))).find("Пароль администратора (от 8 до 16") == 0)) { passwordLabel = true; continue; }
             if (passwordLabel && !passwordField) {
                 if (!GTK_IS_ENTRY(widget)) attempt.badOrder = true;
                 passwordField = true;

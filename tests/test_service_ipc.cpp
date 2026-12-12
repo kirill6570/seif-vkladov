@@ -42,9 +42,36 @@ int main(int argc, char** argv) {
         admin.setupAdmin(); admin.authenticate();
         ServiceClient alice(sock, "Иванов Иван Иванович", testSecret1.c_str()), bob(sock, "Петров Пётр Петрович", testSecret2.c_str());
         alice.registerClient(); bob.registerClient(); alice.authenticate(); bob.authenticate();
-        Deposit a{"00000000000000000001", "Иванов Иван Иванович", "Вклад", "2026-12-01", 10000, 100, 12};
-        Deposit b{"00000000000000000002", "Петров Пётр Петрович", "Вклад", "2026-12-01", 20000, 100, 12};
+        Deposit a{"00000000000000000001", "Иванов Иван Иванович", "Накопительный", "2026-12-01", 10000, 100, 12};
+        Deposit b{"00000000000000000002", "Петров Пётр Петрович", "Накопительный", "2026-12-01", 20000, 100, 12};
         alice.add(a); bob.add(b);
+        auto rejects = [&](const Deposit& invalid) {
+            bool denied = false;
+            try { alice.update(invalid); } catch (const exception&) { denied = true; }
+            if (!denied) throw runtime_error("Сервер принял некорректный вклад.");
+            auto rows = alice.list();
+            if (rows.size() != 1 || encode(rows[0]) != encode(a))
+                throw runtime_error("Отклонённый ввод изменил сохранённый вклад.");
+        };
+        for (const string owner : {"123 456 789", "Иванов Иван", "Иванов  Иван Иванович", "Иванов Иван Иванович ", "Иванов Ivаn Иванович"}) {
+            Deposit invalid = a; invalid.owner = owner; rejects(invalid);
+        }
+        for (const string product : {"3212крутой", "123", "Произвольный", " Накопительный", ""}) {
+            Deposit invalid = a; invalid.product = product;
+            if (product.empty()) { bool denied = false; try { validateInput(invalid); } catch (...) { denied = true; } if (!denied) throw runtime_error("Принят пустой продукт."); }
+            else rejects(invalid);
+        }
+        { Deposit invalid = a; invalid.kopecks = 0; rejects(invalid); }
+        for (const auto& product : bankProducts()) { Deposit valid = a; valid.product = product; validateInput(valid); }
+        for (const string suffix : {"-1\n100\n12\n", "100\n-4294967295\n12\n", "100\n100\n4294967297\n", "100.5\n100\n12\n", "18446744073709551616\n100\n12\n"}) {
+            bool denied = false;
+            try { decode(a.account + "\n" + a.owner + "\n" + a.product + "\n" + a.opened + "\n" + suffix); } catch (...) { denied = true; }
+            if (!denied) throw runtime_error("Принят неверный числовой формат.");
+        }
+        // Старые записи читаются, но новые значения проверяются строго.
+        { Deposit legacy = a; legacy.owner = "Старое имя"; legacy.product = "3212старое";
+          if (decode(encode(legacy)).product != legacy.product) throw runtime_error("Нарушена совместимость старых записей."); }
+
         // Повторный вход клиента и перезапуск сервера не должны удалять вклады.
         {
             ServiceClient reopened(sock, "Иванов Иван Иванович", testSecret1.c_str());

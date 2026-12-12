@@ -257,6 +257,8 @@ const server = http.createServer(async (req, res) => {
         return respond(res, 429, { error: "Повторите позже." });
       return respond(res, 200, challenge());
     }
+    if (route === "/api/products" && req.method === "GET")
+      return await serial(async () => respond(res, 200, { products: await execute("PRODUCTS", {}) }));
     if (route === "/api/me" && req.method === "GET") {
       const session = current(req);
       return respond(res, 200, {

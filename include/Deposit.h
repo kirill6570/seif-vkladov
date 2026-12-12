@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <string>
+#include <vector>
 
 using namespace std;
 
@@ -10,6 +11,8 @@ struct Deposit {
     uint32_t rateBasisPoints = 0, months = 0;
 };
 
+const vector<string>& bankProducts();
+void validateInput(const Deposit& d);
 void validate(const Deposit& d);
 string encode(const Deposit& d);
 Deposit decode(const string& text);

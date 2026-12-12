@@ -1,9 +1,28 @@
 #include "Deposit.h"
+#include "CredentialRules.h"
+#include <charconv>
+#include <limits>
 #include <algorithm>
 #include <sstream>
 #include <stdexcept>
 
 using namespace std;
+
+const vector<string>& bankProducts() {
+    static const vector<string> products{
+        "Накопительный", "Стабильный доход", "Срочный", "Пенсионный", "Детский"};
+    return products;
+}
+
+void validateInput(const Deposit& deposit) {
+    validate(deposit);
+    validateNewLogin(deposit.owner);
+    const auto& products = bankProducts();
+    if (find(products.begin(), products.end(), deposit.product) == products.end())
+        throw runtime_error("Выберите банковский продукт из списка. Произвольные названия недопустимы.");
+    if (deposit.kopecks == 0)
+        throw runtime_error("Сумма вклада должна быть больше нуля и не превышать 10 млрд рублей.");
+}
 
 void validate(const Deposit& deposit) {
     auto digits = [](const string& s) {
@@ -61,13 +80,26 @@ Deposit decode(const string& s) {
     getline(i, deposit.owner);
     getline(i, deposit.product);
     getline(i, deposit.opened);
-    if (!(i >> deposit.kopecks >> deposit.rateBasisPoints >> deposit.months)) {
-        throw runtime_error("Повреждённая запись.");
-    }
+    // Разбираем только десятичные цифры: знаки, дроби и переполнение запрещены.
+    auto number = [&]() -> uint64_t {
+        string value;
+        if (!(i >> value) || value.empty() ||
+            value.find_first_not_of("0123456789") != string::npos)
+            throw runtime_error("Сумма, ставка и срок должны быть неотрицательными целыми числами.");
+        uint64_t result = 0;
+        auto parsed = from_chars(value.data(), value.data() + value.size(), result);
+        if (parsed.ec != errc{} || parsed.ptr != value.data() + value.size())
+            throw runtime_error("Числовое значение слишком велико.");
+        return result;
+    };
+    deposit.kopecks = number();
+    const uint64_t rate = number(), months = number();
+    if (rate > numeric_limits<uint32_t>::max() || months > numeric_limits<uint32_t>::max())
+        throw runtime_error("Ставка или срок превышают допустимый диапазон.");
+    deposit.rateBasisPoints = static_cast<uint32_t>(rate);
+    deposit.months = static_cast<uint32_t>(months);
     i >> ws;
-    if (!i.eof()) {
-        throw runtime_error("Лишние данные записи.");
-    }
+    if (!i.eof()) throw runtime_error("Лишние данные записи.");
     validate(deposit);
     return deposit;
 }

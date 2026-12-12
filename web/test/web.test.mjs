@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { seal, unseal } from "../persistence.mjs";
@@ -13,7 +14,7 @@ const password = "Ab" + randomBytes(6).toString("hex");
 const adminPassword = "Cd" + randomBytes(6).toString("hex");
 async function start() {
   child = spawn(process.execPath, ["web/server.mjs"], {
-    cwd: path.resolve(new URL("../..", import.meta.url).pathname),
+    cwd: path.resolve(fileURLToPath(new URL("../..", import.meta.url))),
     env: {
       ...process.env,
       PORT: "18787",
@@ -75,7 +76,7 @@ function client() {
 const deposit = {
   account: "40817810000000000001",
   owner: "Иванов Иван Иванович",
-  product: "Проверочный вклад",
+  product: "Накопительный",
   opened: "2026-12-12",
   kopecks: 12345678,
   rateBasisPoints: 1250,
@@ -152,6 +153,21 @@ test("Браузерный клиент: доступ, валидация, оп�
       ).status,
       400,
     );
+    const catalog = await a.call("products");
+    assert.ok(catalog.products.includes(deposit.product));
+    for (const patch of [
+      {product: "3212крутой"}, {product: "12345"}, {product: "Произвольное название"},
+      {product: " Накопительный"}, {product: ""}, {owner: "123 456 789"},
+      {owner: "Иванов Иван"}, {owner: "Иванов  Иван Иванович"},
+      {owner: "Иванов Иван Иванович "}, {owner: "Иванов Ivаn Иванович"},
+      {kopecks: 0}, {kopecks: -1}, {kopecks: 1000000000001},
+      {rateBasisPoints: 10001}, {months: 0}, {months: 121},
+      {opened: "2026-13-01"}, {opened: "2025-02-29"}
+    ]) {
+      const result = await a.call("deposits/save", {deposit: {...deposit, ...patch}, edit: true});
+      assert.equal(result.status, 400, JSON.stringify(patch));
+      assert.deepEqual((await a.call("deposits")).deposits, [deposit]);
+    }
     assert.equal(
       (
         await a.call(
@@ -192,7 +208,7 @@ test("Браузерный клиент: доступ, валидация, оп�
     assert.equal(
       (
         await a.call("deposits/save", {
-          deposit: { ...deposit, product: "Обновлённый вклад" },
+          deposit: { ...deposit, product: "Стабильный доход" },
           edit: true,
         })
       ).status,
@@ -213,7 +229,7 @@ test("Браузерный клиент: доступ, валидация, оп�
     assert.equal(loginResult.status, 200, loginResult.error);
     const rows = (await again.call("deposits")).deposits;
     assert.equal(rows.length, 1);
-    assert.equal(rows[0].product, "Обновлённый вклад");
+    assert.equal(rows[0].product, "Стабильный доход");
     assert.equal(rows[0].kopecks, deposit.kopecks);
     const recovery = await again.call("recovery", { password });
     assert.match(recovery.recovery, /^[0-9a-f]{64}$/);

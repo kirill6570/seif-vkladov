@@ -62,6 +62,9 @@ function setMode(value) {
   mode = value;
   $("auth-error").hidden = true;
   $("auth-form").reset();
+  $("auth-form").elements.password.type = "password";
+  $("show-password").textContent = "Показать";
+  $("show-password").setAttribute("aria-label", "Показать пароль");
   $("confirm-row").hidden = mode !== "register";
   $("recovery-row").hidden = mode !== "restore";
   $("password-hint").hidden = mode === "login";
@@ -282,11 +285,19 @@ function renderDeposits() {
 }
 $("search").oninput = renderDeposits;
 function dialog(title, html) {
+  $("dialog").onbeforeclose = null;
   $("dialog-title").textContent = title;
   $("dialog-body").innerHTML = html;
   if (!$("dialog").open) $("dialog").showModal();
 }
-$("close-dialog").onclick = () => $("dialog").close();
+function requestCloseDialog() {
+  if ($("dialog").onbeforeclose?.() === false) return;
+  $("dialog").close();
+}
+$("close-dialog").onclick = requestCloseDialog;
+$("dialog").addEventListener("cancel", event => { event.preventDefault(); requestCloseDialog(); });
+$("discard-no").onclick = () => $("discard-dialog").close();
+$("discard-yes").onclick = () => { $("discard-dialog").close(); $("dialog").close(); };
 function formError(form, error) {
   let node = form.querySelector(".error");
   if (!node) {
@@ -306,10 +317,13 @@ function dateMask(input) {
       (digits.length > 4 ? "." + digits.slice(4) : "");
   });
 }
-function editDeposit(d) {
+async function editDeposit(d) {
+  let products;
+  try { products = (await api("products")).products; }
+  catch (error) { toast(error.message); return; }
   dialog(
     d ? "Изменение вклада" : "Добавление вклада",
-    `<p class="muted">Укажите данные вкладчика и условия вклада.</p><form id="deposit-form" novalidate><div class="form-grid"><label class="wide">Номер вклада — 20 цифр<input name="account" inputmode="numeric" maxlength="20" required ${d ? "readonly" : ""}></label><label class="wide">Фамилия, имя, отчество вкладчика<input name="owner" maxlength="80" required></label><label class="wide">Банковский продукт<input name="product" maxlength="80" required></label><label>Дата открытия — ДД.ММ.ГГГГ<input name="opened" inputmode="numeric" maxlength="10" placeholder="ДД.ММ.ГГГГ" required></label><label>Сумма, ₽<input name="amount" inputmode="decimal" required></label><label>Годовая ставка, %<input name="rate" inputmode="decimal" required></label><label>Срок в месяцах<input name="months" inputmode="numeric" maxlength="3" required></label></div><div class="dialog-actions"><button type="button" class="secondary" id="cancel-deposit">Отмена</button><button class="primary">Сохранить</button></div></form>`,
+    `<p class="muted">Укажите данные вкладчика и условия вклада.</p><form id="deposit-form" novalidate><div class="form-grid"><label class="wide">Номер вклада — 20 цифр<input name="account" inputmode="numeric" maxlength="20" required ${d ? "readonly" : ""}></label><label class="wide">Фамилия, имя, отчество вкладчика<input name="owner" maxlength="60" required></label><label class="wide">Банковский продукт<select name="product" required><option value="">Выберите продукт</option>${products.map(product => `<option value="${escape(product)}">${escape(product)}</option>`).join("")}</select></label><label>Дата открытия — ДД.ММ.ГГГГ<input name="opened" inputmode="numeric" maxlength="10" placeholder="ДД.ММ.ГГГГ" required></label><label>Сумма, ₽<input name="amount" inputmode="decimal" required></label><label>Годовая ставка, %<input name="rate" inputmode="decimal" required></label><label>Срок в месяцах<input name="months" inputmode="numeric" maxlength="3" required></label></div><div class="dialog-actions"><button type="button" class="secondary" id="cancel-deposit">Отмена</button><button class="primary">Сохранить</button></div></form>`,
   );
   const form = $("deposit-form"),
     f = form.elements;
@@ -328,7 +342,13 @@ function editDeposit(d) {
     f.owner.value = user.login;
     f.opened.value = date(new Date().toLocaleDateString("sv-SE"));
   }
-  $("cancel-deposit").onclick = () => $("dialog").close();
+  const initialValues = JSON.stringify([...new FormData(form)]);
+  $("dialog").onbeforeclose = () => {
+    if (JSON.stringify([...new FormData(form)]) === initialValues) return true;
+    $("discard-dialog").showModal();
+    return false;
+  };
+  $("cancel-deposit").onclick = requestCloseDialog;
   form.onsubmit = async (event) => {
     event.preventDefault();
     const submit = form.querySelector("button[type=submit],button.primary");
@@ -418,10 +438,10 @@ $("filters").onclick = () => {
   form.onsubmit = (event) => {
     event.preventDefault();
     const minimum = form.elements.minimum.value.replace(",", ".");
-    if (minimum && !/^\d+(?:\.\d{1,2})?$/.test(minimum))
+    if (minimum && (!/^\d+(?:\.\d{1,2})?$/.test(minimum) || !Number.isFinite(Number(minimum)) || Number(minimum) > 10000000000))
       return formError(
         form,
-        new Error("Укажите корректную минимальную сумму."),
+        new Error("Минимальная сумма: от 0 до 10 млрд рублей, не более двух знаков после запятой."),
       );
     filters = { minimum, sort: form.elements.sort.value };
     $("dialog").close();

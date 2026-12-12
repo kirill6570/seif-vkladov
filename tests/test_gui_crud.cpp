@@ -174,8 +174,8 @@ int main(int argc, char** argv) {
         Key key{};
         BankStore store(root / "deposits.bin", key);
         store.create();
-        store.add({"00000000000000000001", "Иванов Иван Иванович", "Вклад", "2026-11-20", 100000, 1000, 12});
-        store.add({"00000000000000000002", "Сидоров Сидор Сидорович", "Вклад", "2026-11-20", 200000, 1000, 12});
+        store.add({"00000000000000000001", "Иванов Иван Иванович", "Накопительный", "2026-11-20", 100000, 1000, 12});
+        store.add({"00000000000000000002", "Сидоров Сидор Сидорович", "Накопительный", "2026-11-20", 200000, 1000, 12});
         TestState state{&store, false, {}};
         BankWindow window(root / "deposits.bin", key);
         g_timeout_add(100, testActions, &state);

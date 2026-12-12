@@ -91,10 +91,20 @@ bool requestDeposit(GtkWindow* parent, Deposit& deposit,
         "Годовая ставка, %", "Срок в месяцах"};
     array<GtkWidget*, 7> entries{};
     for (size_t i = 0; i < entries.size(); ++i) {
-        entries[i] = gtk_entry_new();
+        GtkWidget* field = nullptr;
+        if (i == 2) {
+            field = gtk_combo_box_text_new_with_entry();
+            for (const auto& product : bankProducts())
+                gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(field), product.c_str());
+            entries[i] = gtk_bin_get_child(GTK_BIN(field));
+            gtk_editable_set_editable(GTK_EDITABLE(entries[i]), false);
+            gtk_entry_set_placeholder_text(GTK_ENTRY(entries[i]), "Выберите продукт из списка");
+        } else {
+            field = entries[i] = gtk_entry_new();
+        }
         gtk_widget_set_hexpand(entries[i], true);
         gtk_grid_attach(GTK_GRID(grid), textLabel(names[i]), 0, static_cast<int>(i), 1, 1);
-        gtk_grid_attach(GTK_GRID(grid), entries[i], 1, static_cast<int>(i), 1, 1);
+        gtk_grid_attach(GTK_GRID(grid), field, 1, static_cast<int>(i), 1, 1);
     }
     setupDateEntry(entries[3]);
     if (editing) {
@@ -151,7 +161,7 @@ bool requestDeposit(GtkWindow* parent, Deposit& deposit,
             }
             result.rateBasisPoints = static_cast<uint32_t>(rate);
             result.months = static_cast<uint32_t>(months);
-            validate(result);
+            validateInput(result);
             // При ошибке сохранения форма остаётся открытой вместе с введёнными данными.
             if (save) {
                 save(result);

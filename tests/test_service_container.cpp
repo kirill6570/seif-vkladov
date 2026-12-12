@@ -21,7 +21,7 @@ int main(int argc, char** argv) {
         admin.setupAdmin(); admin.authenticate();
         ServiceClient a(argv[1], "Иванов Иван Иванович", testSecret1.c_str()), b(argv[1], "Петров Пётр Петрович", testSecret2.c_str());
         a.registerClient(); b.registerClient();
-        a.add({"00000000000000000001", "Иванов Иван Иванович", "Вклад", "2026-12-01", 10000, 100, 12});
+        a.add({"00000000000000000001", "Иванов Иван Иванович", "Накопительный", "2026-12-01", 10000, 100, 12});
         if (a.list().size() != 1 || !b.list().empty() || admin.list().size() != 1) throw runtime_error("Ошибка проверки прав.");
         cout << "Контейнеры: сокет, разграничение, ключ сервера — успешно.\n";
         return 0;

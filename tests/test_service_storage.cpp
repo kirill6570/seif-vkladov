@@ -31,8 +31,8 @@ int main() {
         store.registerClient("Петров Пётр Петрович", testSecret3.c_str());
         if (!store.authenticate("Иванов Иван Иванович", testSecret2.c_str()) || store.authenticate("Иванов Иван Иванович", testSecret4.c_str()))
             throw runtime_error("Ошибка проверки пароля");
-        store.addDeposit("Иванов Иван Иванович", testSecret2.c_str(), {"00000000000000000001", "Иванов Иван Иванович", "Вклад", "2026-12-01", 10000, 100, 12});
-        store.addDeposit("Петров Пётр Петрович", testSecret3.c_str(), {"00000000000000000002", "Петров Пётр Петрович", "Вклад", "2026-12-01", 20000, 100, 12});
+        store.addDeposit("Иванов Иван Иванович", testSecret2.c_str(), {"00000000000000000001", "Иванов Иван Иванович", "Накопительный", "2026-12-01", 10000, 100, 12});
+        store.addDeposit("Петров Пётр Петрович", testSecret3.c_str(), {"00000000000000000002", "Петров Пётр Петрович", "Накопительный", "2026-12-01", 20000, 100, 12});
         if (store.clientDeposits("Иванов Иван Иванович", testSecret2.c_str()).size() != 1 || store.clientDeposits("Петров Пётр Петрович", testSecret3.c_str()).size() != 1 || store.clientDeposits("Петров Пётр Петрович", testSecret3.c_str())[0].account != "00000000000000000002")
             throw runtime_error("Ошибка разделения хранилищ");
         if (store.allDeposits("Сидоров Сергей Сергеевич", testSecret1.c_str()).size() != 2)

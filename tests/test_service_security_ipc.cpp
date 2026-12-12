@@ -43,7 +43,7 @@ int main(int argc, char** argv) {
         admin.setupAdmin(); client.registerClient(); admin.authenticate(); client.authenticate();
         auto id = [] { return security::hex(randomBytes(16)); };
         auto session = raw(socketPath, "LOGIN", clientName, clientPass, false, "", id(), "").at(0);
-        Deposit d{"00000000000000000001", clientName, "Вклад", "2026-01-31", 10000, 1000, 1};
+        Deposit d{"00000000000000000001", clientName, "Накопительный", "2026-01-31", 10000, 1000, 1};
         string operationId = id();
         raw(socketPath, "ADD", clientName, clientPass, false, session, operationId, encode(d), true);
         raw(socketPath, "ADD", clientName, clientPass, false, session, operationId, encode(d));

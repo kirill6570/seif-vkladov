@@ -268,8 +268,8 @@ int main(int argc, char** argv) {
         auto createdClient = login(sock, clientRole);
         if (!createdClient || clientRole || !registration.invalidRejected || !registration.spacingRejected || !registration.passwordRejected || !registration.visibilityChecked || !registration.localized) throw runtime_error("Ошибка проверки логина и регистрации через окно.");
         bob.registerClient();
-        alice.add({"00000000000000000001", "Иванов Иван Иванович", "Вклад", "2026-12-01", 10000, 100, 12});
-        bob.add({"00000000000000000002", "Петров Пётр Петрович", "Вклад", "2026-12-01", 20000, 100, 12});
+        alice.add({"00000000000000000001", "Иванов Иван Иванович", "Накопительный", "2026-12-01", 10000, 100, 12});
+        bob.add({"00000000000000000002", "Петров Пётр Петрович", "Накопительный", "2026-12-01", 20000, 100, 12});
         Credentials values[]{ {"Иванов Иван Иванович", testSecret1.c_str(), false}, {"Сидоров Сергей Сергеевич", testSecret0.c_str(), true} };
         for (auto& credential : values) {
             bool isAdmin = false; g_timeout_add(100, submitLogin, &credential);
