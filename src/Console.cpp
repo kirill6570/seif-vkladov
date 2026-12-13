@@ -60,7 +60,7 @@ uint64_t number(const string& prompt, uint64_t low, uint64_t high) {
 Deposit inputDeposit(const string& account) {
     while (true) {
         Deposit deposit;
-        deposit.account = account.empty() ? ask("Номер вклада (20 цифр): ") : account;
+        deposit.account = account.empty() ? generateAccount() : account;
         deposit.owner = ask("Фамилия, имя, отчество: ");
         const auto& products = bankProducts();
         for (size_t i = 0; i < products.size(); ++i)
@@ -68,7 +68,7 @@ Deposit inputDeposit(const string& account) {
         deposit.product = products[number("Номер банковского продукта: ", 1, products.size()) - 1];
         deposit.opened = ask("Дата открытия ГГГГ-ММ-ДД: ");
         deposit.kopecks = number("Сумма в копейках: ", 1, 1000000000000ULL);
-        deposit.rateBasisPoints = number("Ставка в базисных пунктах (1000 = 10%): ", 0, 10000);
+        deposit.rateBasisPoints = number("Ставка в базисных пунктах (1000 = 10%): ", 1, 2500);
         deposit.months = number("Срок в месяцах: ", 1, 120);
         try {
             validateInput(deposit);

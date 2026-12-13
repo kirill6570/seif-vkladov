@@ -88,7 +88,7 @@ uint64_t readDecimal(GtkWidget* entry, const string& name) {
     auto digits = [](const string& value) {
         return value.find_first_not_of("0123456789") == string::npos;
     };
-    if (whole.empty() || !digits(whole) || !digits(fraction) || fraction.size() > 2 || whole.size() > 11) {
+    if (whole.empty() || (separator != string::npos && fraction.empty()) || !digits(whole) || !digits(fraction) || fraction.size() > 2 || whole.size() > 11) {
         throw runtime_error(name + ": введите число с точностью до двух знаков после запятой.");
     }
     while (fraction.size() < 2) fraction += '0';

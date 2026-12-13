@@ -419,6 +419,7 @@ dialog::backdrop {
   border-color: #87515c;
 }
 .toast {
+  pointer-events: none;
   position: fixed;
   bottom: 24px;
   left: 50%;
@@ -711,6 +712,14 @@ body:has(dialog[open]) { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; }
+}
+@media screen and (max-width: 620px) {
+  .report-table, .report-table tbody, .report-table tr { display: block; }
+  .report-table thead { position: absolute; clip-path: inset(100%); width: 1px; overflow: hidden; }
+  .report-table tr { border-block-start: 1px solid var(--border); padding: 6px 0; }
+  .report-table td { display: flex; gap: 8px; justify-content: space-between;
+    border: 0; padding: 5px 0; text-align: right; overflow-wrap: anywhere; }
+  .report-table td::before { content: attr(data-label); color: var(--muted); }
 }
 @media print {
   body {

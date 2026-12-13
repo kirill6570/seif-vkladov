@@ -45,8 +45,14 @@ void setupDateEntry(GtkWidget* entry) {
         size_t offset = min(static_cast<size_t>(max(*position, 0)), current.size());
         size_t index = dateDigits(current.substr(0, offset)).size();
         string digits = dateDigits(current);
-        string inserted = dateDigits(string(text, length));
-        inserted.resize(min(inserted.size(), size_t(8) - min(digits.size(), size_t(8))));
+        string raw(text, length);
+        string inserted = dateDigits(raw);
+        if (raw.find_first_not_of("0123456789.-") != string::npos ||
+            inserted.size() + digits.size() > 8) {
+            g_signal_stop_emission_by_name(editable, "insert-text");
+            gtk_widget_error_bell(GTK_WIDGET(editable));
+            return;
+        }
         digits.insert(index, inserted);
         *position = dateCursor(index + inserted.size());
         g_signal_stop_emission_by_name(editable, "insert-text");
@@ -86,9 +92,9 @@ bool requestDeposit(GtkWindow* parent, Deposit& deposit,
     GtkWidget* grid = gtk_grid_new();
     gtk_grid_set_row_spacing(GTK_GRID(grid), 10);
     gtk_grid_set_column_spacing(GTK_GRID(grid), 20);
-    const array<const char*, 7> names = {"Номер вклада (20 цифр)", "Фамилия, имя, отчество вкладчика",
+    const array<const char*, 7> names = {"Номер вклада", "Фамилия, имя, отчество вкладчика",
         "Банковский продукт", "Дата открытия (ГГГГ.ММ.ДД)", "Сумма, ₽",
-        "Годовая ставка, %", "Срок в месяцах"};
+        "Ставка в год, % (0,01–25)", "Срок в месяцах"};
     array<GtkWidget*, 7> entries{};
     for (size_t i = 0; i < entries.size(); ++i) {
         GtkWidget* field = nullptr;
@@ -107,6 +113,12 @@ bool requestDeposit(GtkWindow* parent, Deposit& deposit,
         gtk_grid_attach(GTK_GRID(grid), field, 1, static_cast<int>(i), 1, 1);
     }
     setupDateEntry(entries[3]);
+    gtk_editable_set_editable(GTK_EDITABLE(entries[0]), false);
+    if (!editing) {
+        gtk_entry_set_text(GTK_ENTRY(entries[0]), generateAccount().c_str());
+        gtk_widget_set_tooltip_text(entries[0], "Номер присвоен автоматически");
+        gtk_widget_grab_focus(entries[1]);
+    }
     if (editing) {
         const array<string, 7> values = {deposit.account, deposit.owner, deposit.product,
             deposit.opened, money(deposit.kopecks), money(deposit.rateBasisPoints),
@@ -114,8 +126,6 @@ bool requestDeposit(GtkWindow* parent, Deposit& deposit,
         for (size_t i = 0; i < entries.size(); ++i) {
             gtk_entry_set_text(GTK_ENTRY(entries[i]), values[i].c_str());
         }
-        // Номер является ключом записи, поэтому при изменении он остаётся прежним.
-        gtk_editable_set_editable(GTK_EDITABLE(entries[0]), false);
     }
     gtk_box_pack_start(GTK_BOX(content), grid, true, true, 8);
 
@@ -140,8 +150,8 @@ bool requestDeposit(GtkWindow* parent, Deposit& deposit,
         int response = gtk_dialog_run(GTK_DIALOG(dialog));
         if (response != GTK_RESPONSE_ACCEPT) {
             bool filled = false;
-            for (auto* entry : entries) {
-                if (*gtk_entry_get_text(GTK_ENTRY(entry))) filled = true;
+            for (size_t i = 1; i < entries.size(); ++i) {
+                if (*gtk_entry_get_text(GTK_ENTRY(entries[i]))) filled = true;
             }
             if (filled && !confirm(GTK_WINDOW(dialog), "Закрыть форму без сохранения введённых данных?")) continue;
             break;
@@ -156,9 +166,10 @@ bool requestDeposit(GtkWindow* parent, Deposit& deposit,
             result.kopecks = readDecimal(entries[4], "Сумма");
             uint64_t rate = readDecimal(entries[5], "Ставка");
             uint64_t months = readUnsigned(entries[6], "Срок");
-            if (rate > 10000 || months == 0 || months > 120) {
-                throw runtime_error("Ставка: 0–100%; срок: 1–120 месяцев.");
-            }
+            if (rate == 0 || rate > 2500)
+                throw runtime_error("Введите ставку от 0,01 до 25 % годовых.");
+            if (months == 0 || months > 120)
+                throw runtime_error("Введите срок от 1 до 120 месяцев.");
             result.rateBasisPoints = static_cast<uint32_t>(rate);
             result.months = static_cast<uint32_t>(months);
             validateInput(result);

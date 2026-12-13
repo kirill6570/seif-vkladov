@@ -1,4 +1,5 @@
 #include "Deposit.h"
+#include "Crypto.h"
 #include "CredentialRules.h"
 #include <charconv>
 #include <limits>
@@ -8,6 +9,19 @@
 
 using namespace std;
 
+// Номер хранится строкой. Отбрасываем остаток диапазона для равновероятных цифр.
+string generateAccount() {
+    string account;
+    while (account.size() < 20) {
+        for (unsigned char byte : randomBytes(24)) {
+            if (byte >= 250 || (account.empty() && byte % 10 == 0)) continue;
+            account += static_cast<char>('0' + byte % 10);
+            if (account.size() == 20) break;
+        }
+    }
+    return account;
+}
+
 const vector<string>& bankProducts() {
     static const vector<string> products{
         "Накопительный", "Стабильный доход", "Срочный", "Пенсионный", "Детский"};
@@ -15,6 +29,9 @@ const vector<string>& bankProducts() {
 }
 
 void validateInput(const Deposit& deposit) {
+    // Старые записи остаются читаемыми, даже если ставка выше нового лимита.
+    if (deposit.rateBasisPoints < 1 || deposit.rateBasisPoints > 2500)
+        throw runtime_error("Введите ставку от 0,01 до 25 % годовых.");
     validate(deposit);
     validateNewLogin(deposit.owner);
     const auto& products = bankProducts();
@@ -53,11 +70,12 @@ void validate(const Deposit& deposit) {
     if (day < 1 || day > max) {
         throw runtime_error("Такого дня нет в месяце.");
     }
-    if (deposit.kopecks > 1000000000000ULL || deposit.rateBasisPoints > 10000 ||
-        deposit.months < 1 || deposit.months > 120) {
-        throw runtime_error(
-            "Сумма: 0–10 млрд руб.; ставка: 0–10000 базисных пунктов; срок: 1–120 месяцев.");
-    }
+    if (deposit.kopecks > 1000000000000ULL)
+        throw runtime_error("Сумма вклада не должна превышать 10 млрд рублей.");
+    if (deposit.rateBasisPoints > 10000)
+        throw runtime_error("Введите ставку от 0,01 до 25 % годовых.");
+    if (deposit.months < 1 || deposit.months > 120)
+        throw runtime_error("Введите срок от 1 до 120 месяцев.");
 }
 
 string encode(const Deposit& deposit) {

@@ -39,22 +39,33 @@ gboolean step(gpointer data) {
         if (entries.size() != 7 || !driver.combo) throw runtime_error("Нет списка продуктов или полей формы.");
         if (driver.stage == 0) {
             driver.readOnly = !gtk_editable_get_editable(GTK_EDITABLE(entries[2]));
+            string account = gtk_entry_get_text(GTK_ENTRY(entries[0]));
+            if (gtk_editable_get_editable(GTK_EDITABLE(entries[0])) || account.size() != 20 ||
+                account.find_first_not_of("0123456789") != string::npos)
+                throw runtime_error("Номер не сформирован автоматически.");
             const char* values[] = {"00000000000000000001", "123 456 789", "", "2026-12-12", "1000", "10", "12"};
-            for (size_t i = 0; i < entries.size(); ++i) gtk_entry_set_text(GTK_ENTRY(entries[i]), values[i]);
+            for (size_t i = 1; i < entries.size(); ++i) gtk_entry_set_text(GTK_ENTRY(entries[i]), values[i]);
             gtk_combo_box_set_active(GTK_COMBO_BOX(driver.combo), 0);
         } else if (driver.stage == 1) {
             if (driver.errors != 1 || string(gtk_entry_get_text(GTK_ENTRY(entries[1]))) != "123 456 789") throw runtime_error("Ошибочный ввод не сохранён в открытой форме.");
             gtk_entry_set_text(GTK_ENTRY(entries[1]), "Иванов Иван Иванович");
             gtk_entry_set_text(GTK_ENTRY(entries[4]), "0");
-        } else {
+        } else if (driver.stage == 2) {
             if (driver.errors != 2) throw runtime_error("Нулевая сумма принята.");
             gtk_entry_set_text(GTK_ENTRY(entries[4]), "1000");
+            gtk_entry_set_text(GTK_ENTRY(entries[5]), "200");
+        } else if (driver.stage == 3) {
+            if (driver.errors != 3) throw runtime_error("Завышенная ставка принята.");
+            gtk_entry_set_text(GTK_ENTRY(entries[5]), "0(*8?:№%?*??:");
+        } else {
+            if (driver.errors != 4) throw runtime_error("Приняты недопустимые символы.");
+            gtk_entry_set_text(GTK_ENTRY(entries[5]), "10");
             gtk_combo_box_set_active(GTK_COMBO_BOX(driver.combo), 1);
             captureWidget(form, "/tmp/seif-validation-form.png");
         }
         ++driver.stage;
         gtk_dialog_response(GTK_DIALOG(form), GTK_RESPONSE_ACCEPT);
-        return driver.stage == 3 ? G_SOURCE_REMOVE : G_SOURCE_CONTINUE;
+        return driver.stage == 5 ? G_SOURCE_REMOVE : G_SOURCE_CONTINUE;
     } catch (const exception& e) {
         driver.error = e.what(); gtk_widget_destroy(form); return G_SOURCE_REMOVE;
     }

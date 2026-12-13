@@ -65,7 +65,7 @@ void process(int fd, ServiceStore& store) {
         if (role != "0" && role != "1") throw runtime_error("Некорректная роль.");
         if (command.size() > 40 || login.size() > 120 || password.size() > 256 || token.size() > 64 || id.size() != 32) throw runtime_error("Некорректный запрос.");
         const set<string> adminOnly{"ALL", "ADMIN_LOGIN", "SETUP_ADMIN", "CREATE_ADMIN_RECOVERY", "RESTORE_ADMIN", "CHANGE_ADMIN", "EXPORT_ADMIN", "VERIFY_ADMIN", "FIND_ADMIN", "SELECTED_ADMIN", "JOURNAL", "BACKUP", "RESTORE_BACKUP", "ROTATE_KEY"};
-        const set<string> clientOnly{"LOGIN", "REGISTER", "ADD", "UPDATE", "DELETE", "CREATE_RECOVERY", "RESTORE", "CHANGE", "EXPORT", "VERIFY", "FIND", "SELECTED", "LIST"};
+        const set<string> clientOnly{"LOGIN", "REGISTER", "ADD", "CREATE", "UPDATE", "DELETE", "CREATE_RECOVERY", "RESTORE", "CHANGE", "EXPORT", "VERIFY", "FIND", "SELECTED", "LIST"};
         if ((adminOnly.count(command) && !admin) || (clientOnly.count(command) && admin)) throw runtime_error("Недостаточно прав для операции.");
         const set<string> publicCommands{"PRODUCTS", "HAS_ADMIN", "SETUP_ADMIN", "REGISTER", "LOGIN", "ADMIN_LOGIN", "RESTORE", "RESTORE_ADMIN"};
         if (!publicCommands.count(command)) store.authorize(login, password, admin, token);
@@ -77,6 +77,11 @@ void process(int fd, ServiceStore& store) {
             if (command == "SETUP_ADMIN") store.setupAdmin(login, password);
             else if (command == "REGISTER") store.registerClient(login, password);
             else if (command == "CREATE_RECOVERY" || command == "CREATE_ADMIN_RECOVERY") return {store.createRecovery(login, password, admin)};
+            else if (command == "CREATE") {
+                const auto deposit = decode(generateAccount() + "\n" + argument);
+                store.addDeposit(login, password, deposit);
+                return {deposit.account};
+            }
             else if (command == "ADD") store.addDeposit(login, password, decode(argument));
             else if (command == "UPDATE") store.updateDeposit(login, password, decode(argument));
             else if (command == "DELETE") store.deleteDeposit(login, password, argument);
@@ -101,7 +106,7 @@ void process(int fd, ServiceStore& store) {
             else throw runtime_error("Неизвестная команда.");
             return {};
         };
-        const set<string> mutations{"SETUP_ADMIN", "REGISTER", "CREATE_RECOVERY", "CREATE_ADMIN_RECOVERY", "ADD", "UPDATE", "DELETE", "RESTORE", "RESTORE_ADMIN", "CHANGE", "CHANGE_ADMIN", "MFA_FINISH", "MFA_DISABLE", "EXPORT", "EXPORT_ADMIN", "RESTORE_BACKUP", "ROTATE_KEY"};
+        const set<string> mutations{"SETUP_ADMIN", "REGISTER", "CREATE_RECOVERY", "CREATE_ADMIN_RECOVERY", "ADD", "CREATE", "UPDATE", "DELETE", "RESTORE", "RESTORE_ADMIN", "CHANGE", "CHANGE_ADMIN", "MFA_FINISH", "MFA_DISABLE", "EXPORT", "EXPORT_ADMIN", "RESTORE_BACKUP", "ROTATE_KEY"};
         vector<string> result = mutations.count(command) ? store.executeOnce(login, admin, id, command, security::pack({security::hash(password), argument}), dispatch) : dispatch();
         if (command == "MFA_FINISH") store.revokeOtherSessions(token);
         sendField(fd, "OK"); sendField(fd, to_string(result.size())); for (const auto& value : result) sendField(fd, value);

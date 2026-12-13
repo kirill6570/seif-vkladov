@@ -11,6 +11,7 @@ struct Deposit {
     uint32_t rateBasisPoints = 0, months = 0;
 };
 
+string generateAccount();
 const vector<string>& bankProducts();
 void validateInput(const Deposit& d);
 void validate(const Deposit& d);

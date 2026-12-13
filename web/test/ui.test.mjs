@@ -9,7 +9,7 @@ test('Кнопки веб-интерфейса: форма, ошибки, отм
   const dom = new JSDOM(html, {url:'http://localhost/', runScripts:'outside-only'});
   const w = dom.window, doc = w.document, calls = [];
   const row = {account:'40817810000000000001', owner:'Иванов Иван Иванович', product:'Накопительный', opened:'2026-12-12', kopecks:100000, rateBasisPoints:1000, months:12};
-  let rows = [row], printed = false, saveError = true;
+  let rows = [row], deleteError = true, printed = false, saveError = true;
   w.HTMLDialogElement.prototype.showModal = function() {this.open = true;};
   w.HTMLDialogElement.prototype.close = function() {this.open = false;};
   w.print = () => { printed = true; };
@@ -27,7 +27,10 @@ test('Кнопки веб-интерфейса: форма, ошибки, отм
       if (saveError) {result = {error:'Введите фамилию, имя и отчество без цифр.'};ok = false;}
       else {rows = [{...JSON.parse(options.body).deposit}];result = {message:'Вклад сохранён'};}
     }
-    if (route === 'deposits/delete') {rows=[];result={message:'Вклад удалён'};}
+    if (route === 'deposits/delete') {
+      if (deleteError) {result={error:'Попробуйте ещё раз'};ok=false;}
+      else {rows=[];result={message:'Вклад удалён'};}
+    }
     return {ok, status:ok ? 200 : 400, json:async()=>result};
   };
   const click = async id => {assert.ok(doc.getElementById(id), id);doc.getElementById(id).click();await tick();};
@@ -39,9 +42,10 @@ test('Кнопки веб-интерфейса: форма, ошибки, отм
     assert.equal(doc.querySelectorAll('#deposits article').length,1);
     await click('add');
     let form=doc.getElementById('deposit-form');
+    assert.equal(form.elements.account,undefined);
     assert.equal(form.elements.product.tagName,'SELECT');
     assert.equal(form.elements.product.options.length,3);
-    for (const [key,value] of Object.entries({account:row.account, owner:'123', product:row.product, months:'12', amount:'1000', rate:'10'})) form.elements[key].value=value;
+    for (const [key,value] of Object.entries({owner:'123', product:row.product, months:'12', amount:'1000', rate:'10'})) form.elements[key].value=value;
     await submit(form);
     assert.match(form.querySelector('.error').textContent,/без цифр/);
     assert.equal(form.elements.owner.value,'123');
@@ -76,7 +80,12 @@ test('Кнопки веб-интерфейса: форма, ошибки, отм
     assert.ok(doc.getElementById('print-report'));await click('print');assert.equal(printed,true);
     await click('close-dialog');await click('settings');await click('verify');assert.ok(calls.includes('verify'));
     await click('close-dialog');await button('Удалить');await click('delete-no');assert.equal(rows.length,1);
-    await button('Удалить');await click('delete-yes');assert.equal(rows.length,0);
+    await button('Удалить');await click('delete-yes');
+    assert.equal(rows.length,1);
+    assert.match(doc.querySelector('#dialog-body .error').textContent,/ещё раз/);
+    assert.equal(doc.getElementById('delete-yes').disabled,false);
+    deleteError=false;await click('delete-yes');assert.equal(rows.length,0);
+    assert.equal(doc.querySelectorAll('#deposits article').length,0);
     await click('logout');assert.equal(doc.getElementById('dashboard').hidden,true);
     assert.ok(calls.includes('logout'));
     await click('admin');assert.equal(doc.getElementById('register').hidden,true);

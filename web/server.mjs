@@ -179,7 +179,7 @@ function checkChallenge(data) {
   challenges.delete(data.challengeId);
   if (!saved || saved.expires < Date.now())
     throw new Error("Проверочный вопрос устарел. Введите ответ на новый вопрос. Логин и пароль сохранены.");
-  if (String(data.answer) !== saved.answer)
+  if (typeof data.answer !== "string" || data.answer !== saved.answer)
     throw new Error("Неверный ответ. Введите ответ на новый проверочный вопрос.");
 }
 function credentials(data) {
@@ -324,6 +324,9 @@ const server = http.createServer(async (req, res) => {
             message: "Пароль изменён. Войдите с новым паролем.",
           });
         }
+        if (data.otp !== undefined && data.otp !== "" &&
+            (typeof data.otp !== "string" || !/^\d{6}$/.test(data.otp)))
+          throw new Error("Код подтверждения должен содержать шесть цифр.");
         const [token] = await execute(
           identity.admin ? "ADMIN_LOGIN" : "LOGIN",
           identity,
@@ -363,16 +366,17 @@ const server = http.createServer(async (req, res) => {
       if (route === "/api/deposits/save") {
         if (session.admin)
           throw new Error("Изменять вклад может его владелец.");
-        await execute(
-          data.edit === true ? "UPDATE" : "ADD",
-          session,
-          encodeDeposit(data.deposit || {}),
+        if (data.edit !== undefined && typeof data.edit !== "boolean")
+          throw new Error("Не удалось определить операцию с вкладом.");
+        const edit = data.edit === true;
+        const [account] = await execute(
+          edit ? "UPDATE" : "CREATE", session, encodeDeposit(data.deposit || {}, edit),
         );
-        return respond(res, 200, { message: "Вклад сохранён." });
+        return respond(res, 200, { message: "Вклад сохранён.", account });
       }
       if (route === "/api/deposits/delete") {
         if (session.admin) throw new Error("Удалять вклад может его владелец.");
-        if (!/^\d{20}$/.test(data.account))
+        if (typeof data.account !== "string" || !/^\d{20}$/.test(data.account))
           throw new Error("Неверный номер вклада.");
         await execute("DELETE", session, data.account);
         return respond(res, 200, { message: "Вклад удалён." });
@@ -417,7 +421,7 @@ const server = http.createServer(async (req, res) => {
         });
       }
       if (route === "/api/history") {
-        if (!/^\d{20}$/.test(data.account))
+        if (typeof data.account !== "string" || !/^\d{20}$/.test(data.account))
           throw new Error("Неверный номер вклада.");
         return respond(res, 200, {
           history: await execute("HISTORY", session, data.account),
@@ -446,8 +450,12 @@ function shutdown() {
   shuttingDown = true;
   healthy = false;
   server.close();
-  child.kill("SIGTERM");
-  persistence.close().finally(() => process.exit());
+  // Дождаться завершения текущей записи в PostgreSQL перед остановкой сервера.
+  queue.finally(async () => {
+    child.kill("SIGTERM");
+    try { await persistence.close(); }
+    finally { process.exit(); }
+  });
   setTimeout(() => process.exit(1), 5000).unref();
 }
 process.on("SIGTERM", shutdown);

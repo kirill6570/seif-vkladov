@@ -10,8 +10,8 @@ import { seal, unseal } from "../persistence.mjs";
 const root = await mkdtemp(path.join(tmpdir(), "seif-web-test-"));
 const origin = "http://127.0.0.1:18787";
 let child;
-const password = "Ab" + randomBytes(6).toString("hex");
-const adminPassword = "Cd" + randomBytes(6).toString("hex");
+const password = "A1" + randomBytes(6).toString("hex");
+const adminPassword = "C2" + randomBytes(6).toString("hex");
 async function start(withAdmin = true) {
   child = spawn(process.execPath, ["web/server.mjs"], {
     cwd: path.resolve(fileURLToPath(new URL("../..", import.meta.url))),
@@ -74,7 +74,6 @@ function client() {
   };
 }
 const deposit = {
-  account: "40817810000000000001",
   owner: "Иванов Иван Иванович",
   product: "Накопительный",
   opened: "2026-12-12",
@@ -132,7 +131,16 @@ test("Браузерный клиент: доступ, валидация, оп�
       400,
       "Пароль пользователя не должен подходить к учётной записи администратора",
     );
-    assert.equal((await a.call("deposits/save", { deposit })).status, 200);
+    const created = await a.call("deposits/save", {deposit});
+    assert.equal(created.status, 200, created.error);
+    assert.match(created.account, /^[1-9]\d{19}$/);
+    const second = await a.call("deposits/save", {deposit: {...deposit, rateBasisPoints:2500}});
+    assert.equal(second.status, 200);
+    assert.notEqual(second.account, created.account);
+    assert.equal((await a.call("deposits/delete", {account:second.account})).status,200);
+    deposit.account = created.account;
+    assert.equal((await a.call("deposits/save",{deposit})).status,400);
+    assert.deepEqual((await a.call("deposits")).deposits,[deposit]);
     assert.equal(
       (
         await a.call("deposits/save", {
@@ -155,7 +163,11 @@ test("Браузерный клиент: доступ, валидация, оп�
     );
     const catalog = await a.call("products");
     assert.ok(catalog.products.includes(deposit.product));
+    const junk = "0(*8?:№%?*??:";
     for (const patch of [
+      ...Object.keys(deposit).map(key => ({[key]:junk})),
+      {rateBasisPoints:0}, {rateBasisPoints:2501}, {rateBasisPoints:20000},
+      {months:1.1}, {kopecks:"100"}, {account:[deposit.account]},
       {product: "3212крутой"}, {product: "12345"}, {product: "Произвольное название"},
       {product: " Накопительный"}, {product: ""}, {owner: "123 456 789"},
       {owner: "Иванов Иван"}, {owner: "Иванов  Иван Иванович"},
@@ -239,7 +251,7 @@ test("Браузерный клиент: доступ, валидация, оп�
     assert.equal(rows[0].kopecks, deposit.kopecks);
     const recovery = await again.call("recovery", { password });
     assert.match(recovery.recovery, /^[0-9a-f]{64}$/);
-    const nextPassword = "Cd" + randomBytes(6).toString("hex");
+    const nextPassword = "C3" + randomBytes(6).toString("hex");
     assert.equal(
       (
         await again.auth("restore", {

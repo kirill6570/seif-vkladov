@@ -91,15 +91,19 @@ export function decodeDeposit(row) {
     months: Number(months),
   };
 }
-export function encodeDeposit(d) {
-  for (const field of ["account", "owner", "product", "opened"])
+export function encodeDeposit(d, edit) {
+  if (edit && (typeof d.account !== "string" || !/^\d{20}$/.test(d.account)))
+    throw new Error("Неверный номер вклада.");
+  if (!edit && d.account !== undefined)
+    throw new Error("Номер присваивается автоматически. Обновите страницу.");
+  for (const field of ["owner", "product", "opened"])
     if (typeof d[field] !== "string" || /[\r\n\t\0]/.test(d[field]))
       throw new Error("Проверьте поля вклада.");
   for (const field of ["kopecks", "rateBasisPoints", "months"])
     if (!Number.isSafeInteger(d[field]) || d[field] < 0)
       throw new Error("Сумма, ставка и срок должны быть корректными числами.");
   return [
-    d.account,
+    ...(edit ? [d.account] : []),
     d.owner,
     d.product,
     d.opened,

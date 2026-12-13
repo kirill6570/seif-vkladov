@@ -198,6 +198,10 @@ function showUser() {
     $("add").hidden = user.admin;
   } else {
     deposits = [];
+    filters = { minimum: "", sort: "newest" };
+    $("search").value = "";
+    $("dialog-body").replaceChildren();
+    $("discard-dialog").close();
     $("deposits").replaceChildren();
     $("user-name").textContent = "";
     $("dialog").close();
@@ -216,7 +220,10 @@ $("logout").onclick = async () => {
 async function loadDeposits() {
   $("loading").hidden = false;
   try {
-    deposits = (await api("deposits")).deposits;
+    const owner = user;
+    const result = await api("deposits");
+    if (user !== owner) return;
+    deposits = result.deposits;
     renderDeposits();
   } catch (error) {
     toast(error.message);
@@ -307,10 +314,12 @@ function formError(form, error) {
     form.append(node);
   }
   node.textContent = error.message;
+  node.scrollIntoView?.({ block: "nearest" });
 }
 function dateMask(input) {
   input.addEventListener("input", () => {
-    let digits = input.value.replace(/\D/g, "").slice(0, 8);
+    if (!/^\d{0,8}$/.test(input.value) && !/^\d{2}\.\d{0,2}\d?$/.test(input.value) && !/^\d{2}\.\d{2}\.\d{0,4}$/.test(input.value)) return;
+    const digits = input.value.replace(/\./g, "");
     input.value =
       digits.slice(0, 2) +
       (digits.length > 2 ? "." + digits.slice(2, 4) : "") +
@@ -323,14 +332,10 @@ async function editDeposit(d) {
   catch (error) { toast(error.message); return; }
   dialog(
     d ? "Изменение вклада" : "Добавление вклада",
-    `<p class="muted">Укажите данные вкладчика и условия вклада.</p><form id="deposit-form" novalidate><div class="form-grid"><label class="wide">Номер вклада — 20 цифр<input name="account" inputmode="numeric" maxlength="20" required ${d ? "readonly" : ""}></label><label class="wide">Фамилия, имя, отчество вкладчика<input name="owner" maxlength="60" required></label><label class="wide">Банковский продукт<select name="product" required><option value="">Выберите продукт</option>${products.map(product => `<option value="${escape(product)}">${escape(product)}</option>`).join("")}</select></label><label>Дата открытия — ДД.ММ.ГГГГ<input name="opened" inputmode="numeric" maxlength="10" placeholder="ДД.ММ.ГГГГ" required></label><label>Сумма, ₽<input name="amount" inputmode="decimal" required></label><label>Годовая ставка, %<input name="rate" inputmode="decimal" required></label><label>Срок в месяцах<input name="months" inputmode="numeric" maxlength="3" required></label></div><div class="dialog-actions"><button type="button" class="secondary" id="cancel-deposit">Отмена</button><button class="primary">Сохранить</button></div></form>`,
+    `<p class="muted">${d ? "Номер вклада изменить нельзя." : "При сохранении программа сама присвоит номер вклада."}</p><form id="deposit-form" novalidate><div class="form-grid">${d ? '<label class="wide">Номер вклада<input name="account" readonly></label>' : ""}<label class="wide">Фамилия, имя, отчество вкладчика<input name="owner" maxlength="60" required></label><label class="wide">Банковский продукт<select name="product" required><option value="">Выберите продукт</option>${products.map(product => `<option value="${escape(product)}">${escape(product)}</option>`).join("")}</select></label><label>Дата открытия — ДД.ММ.ГГГГ<input name="opened" inputmode="numeric" placeholder="ДД.ММ.ГГГГ" required></label><label>Сумма, ₽<input name="amount" inputmode="decimal" required></label><label>Ставка в год, % (0,01–25)<input name="rate" inputmode="decimal" required></label><label>Срок в месяцах<input name="months" inputmode="numeric" required></label></div><div class="dialog-actions"><button type="button" class="secondary" id="cancel-deposit">Отмена</button><button class="primary">Сохранить</button></div></form>`,
   );
   const form = $("deposit-form"),
     f = form.elements;
-  f.account.addEventListener(
-    "input",
-    () => (f.account.value = f.account.value.replace(/\D/g, "").slice(0, 20)),
-  );
   dateMask(f.opened);
   if (d) {
     for (const key of ["account", "owner", "product", "months"])
@@ -365,7 +370,7 @@ async function editDeposit(d) {
       if (!/^\d{1,3}$/.test(f.months.value))
         throw new Error("Введите срок от 1 до 120 месяцев.");
       const deposit = {
-        account: f.account.value,
+        ...(d ? { account: d.account } : {}),
         owner: f.owner.value,
         product: f.product.value,
         opened: f.opened.value.split(".").reverse().join("-"),
@@ -373,6 +378,13 @@ async function editDeposit(d) {
         rateBasisPoints: decimal(f.rate.value),
         months: Number(f.months.value),
       };
+      if (!deposit.product) throw new Error("Выберите банковский продукт.");
+      if (!Number.isSafeInteger(deposit.kopecks) || deposit.kopecks < 1 || deposit.kopecks > 1e12)
+        throw new Error("Введите сумму от 0,01 до 10 млрд рублей.");
+      if (deposit.rateBasisPoints < 1 || deposit.rateBasisPoints > 2500)
+        throw new Error("Введите ставку от 0,01 до 25 % годовых.");
+      if (deposit.months < 1 || deposit.months > 120)
+        throw new Error("Введите срок от 1 до 120 месяцев.");
       submit.disabled = true;
       const result = await api("deposits/save", { deposit, edit: !!d });
       $("dialog").close();
@@ -389,18 +401,26 @@ $("add").onclick = () => editDeposit();
 function deleteDeposit(d) {
   dialog(
     "Удаление вклада",
-    `<p>Удалить вклад «${escape(d.product)}» на сумму ${money(d.kopecks)}?</p><p class="muted">Запись будет удалена из вашего хранилища.</p><div class="dialog-actions"><button class="secondary" id="delete-no">Нет, оставить</button><button class="danger" id="delete-yes">Да, удалить</button></div>`,
+    `<p>Удалить вклад «${escape(d.product)}» с номером •••• ${escape(d.account.slice(-4))} на сумму ${money(d.kopecks)}?</p><p class="muted">Запись будет удалена из вашего хранилища.</p><div class="dialog-actions"><button class="secondary" id="delete-no">Нет, оставить</button><button class="danger" id="delete-yes">Да, удалить</button></div>`,
   );
   $("delete-no").onclick = () => $("dialog").close();
-  $("delete-yes").onclick = async () => {
+  const yes = $("delete-yes"), no = $("delete-no"), owner = user;
+  yes.onclick = async () => {
+    yes.disabled = no.disabled = true;
+    $("dialog").onbeforeclose = () => false;
     try {
-      $("delete-yes").disabled = true;
       await api("deposits/delete", { account: d.account });
+      if (user !== owner) return;
+      deposits = deposits.filter(item => item.account !== d.account);
+      renderDeposits();
       $("dialog").close();
       toast("Вклад удалён.");
-      await loadDeposits();
     } catch (error) {
-      toast(error.message);
+      if (user === owner) formError($("dialog-body"), error);
+      else toast(error.message);
+    } finally {
+      yes.disabled = no.disabled = false;
+      $("dialog").onbeforeclose = null;
     }
   };
 }
@@ -511,12 +531,14 @@ $("report").onclick = () => {
   form.onsubmit = (event) => {
     event.preventDefault();
     try {
+      $("report-result").replaceChildren();
       const parse = (value) => {
         if (!value) return "";
         if (!/^\d{2}\.\d{2}\.\d{4}$/.test(value))
           throw new Error("Введите дату в формате ДД.ММ.ГГГГ.");
         const iso = value.split(".").reverse().join("-");
         if (
+          iso < "1900-01-01" || iso > "2100-12-31" ||
           Number.isNaN(Date.parse(iso)) ||
           new Date(iso).toISOString().slice(0, 10) !== iso
         )
@@ -527,11 +549,12 @@ $("report").onclick = () => {
         to = parse(form.elements.to.value);
       if (from && to && from > to)
         throw new Error("Начало периода позже конца.");
+      form.querySelector(".error")?.remove();
       const rows = deposits.filter(
         (d) => (!from || d.opened >= from) && (!to || d.opened <= to),
       );
       $("report-result").innerHTML =
-        `<section id="print-report"><h3>Сейф вкладов — отчёт</h3><p>Дата формирования: ${new Date().toLocaleString("ru-RU")}<br>Сформировал: ${escape(user.login)}<br>Период: ${from ? date(from) : "без ограничения"} — ${to ? date(to) : "без ограничения"}</p><div class="table-wrap"><table class="report-table"><thead><tr><th>Продукт</th><th>Дата</th><th>Сумма</th><th>Ставка</th><th>Доход</th></tr></thead><tbody>${rows.map((d) => `<tr><td>${escape(d.product)}</td><td>${date(d.opened)}</td><td>${money(d.kopecks)}</td><td>${d.rateBasisPoints / 100} %</td><td>${money(interest(d))}</td></tr>`).join("")}</tbody></table></div><p>Вкладов: ${rows.length}. Общая сумма: ${money(rows.reduce((s, d) => s + d.kopecks, 0))}.</p><p class="hint">Учебный расчёт. Не является банковской выпиской.</p></section><div class="dialog-actions"><button class="secondary" id="print">Печать / сохранить PDF</button></div>`;
+        `<section id="print-report"><h3>Сейф вкладов — отчёт</h3><p>Дата формирования: ${new Date().toLocaleString("ru-RU")}<br>Сформировал: ${escape(user.login)}<br>Период: ${from ? date(from) : "без ограничения"} — ${to ? date(to) : "без ограничения"}</p><div class="table-wrap"><table class="report-table"><thead><tr><th>Продукт</th><th>Дата</th><th>Сумма</th><th>Ставка</th><th>Доход</th></tr></thead><tbody>${rows.map((d) => `<tr><td data-label="Продукт">${escape(d.product)}</td><td data-label="Дата">${date(d.opened)}</td><td data-label="Сумма">${money(d.kopecks)}</td><td data-label="Ставка">${d.rateBasisPoints / 100} %</td><td data-label="Доход">${money(interest(d))}</td></tr>`).join("")}</tbody></table></div><p>Вкладов: ${rows.length}. Общая сумма: ${money(rows.reduce((s, d) => s + d.kopecks, 0))}.</p><p class="hint">Учебный расчёт. Не является банковской выпиской.</p></section><div class="dialog-actions"><button class="secondary" id="print">Печать / сохранить PDF</button></div>`;
       $("print").onclick = () => window.print();
     } catch (error) {
       formError(form, error);
