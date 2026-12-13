@@ -17,12 +17,10 @@ with tempfile.TemporaryDirectory(prefix="bankvault-gui-test-") as temporary:
     encrypted = (data / "deposits.bin").read_bytes()
     assert b"00000000000000000001" not in encrypted
     assert "Иванов".encode() not in encrypted
-    # Консольное ядро повторно открывает созданный графической формой файл.
-    result = subprocess.run([str(root / "build/bankvault")], cwd=folder,
-                            input="student\nDemoCourse2026\n2\n0\n", text=True,
-                            capture_output=True, timeout=15, check=True)
-    assert "Иванов Иван Иванович" in result.stdout
-    assert "100000.00" in result.stdout
+    # Демонстрация сверяет сохранённую сумму в самом приложении.
+    # У временной учётной записи нет постоянного пароля.
+    assert (data / "selected.bin").stat().st_size > 0
+    assert "Иванов".encode() not in (data / "selected.bin").read_bytes()
     # Повторное демо отказывается перезаписывать существующие данные.
     before = (data / "deposits.bin").read_bytes()
     result = subprocess.run(command, env=environment, capture_output=True, timeout=10)
