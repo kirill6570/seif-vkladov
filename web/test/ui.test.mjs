@@ -8,7 +8,7 @@ const tick = () => new Promise(resolve => setTimeout(resolve, 20));
 test('Кнопки веб-интерфейса: форма, ошибки, отмена, фильтр, история, отчёт и выход', async () => {
   const dom = new JSDOM(html, {url:'http://localhost/', runScripts:'outside-only'});
   const w = dom.window, doc = w.document, calls = [];
-  const row = {account:'40817810000000000001', owner:'Иванов Иван Иванович', product:'Накопительный', opened:'2026-12-12', kopecks:100000, rateBasisPoints:1000, months:12};
+  const row = {account:'40817810000000000001', owner:'Иванов Иван Иванович', product:'Долгосрочный', opened:'2026-12-12', kopecks:100000, rateBasisPoints:1000, months:12};
   let rows = [row], deleteError = true, printed = false, saveError = true;
   w.HTMLDialogElement.prototype.showModal = function() {this.open = true;};
   w.HTMLDialogElement.prototype.close = function() {this.open = false;};
@@ -18,7 +18,7 @@ test('Кнопки веб-интерфейса: форма, ошибки, отм
     calls.push(route);
     let result = {}, ok = true;
     if (route === 'me') result = {user:{login:row.owner, admin:false}};
-    if (route === 'products') result = {products:['Накопительный','Стабильный доход']};
+    if (route === 'products') result = {products:['Долгосрочный','Стабильный доход','Детская копилка','Срочный'], terms:{'Долгосрочный':[12,18,24,36],'Стабильный доход':[6,12,18,24],'Детская копилка':[0],'Срочный':[3,4,5]}};
     if (route === 'deposits') result = {deposits:rows};
     if (route === 'challenge') result = {id:'fixture',question:'Проверка'};
     if (route === 'history') result = {history:['Создание вклада']};
@@ -44,7 +44,22 @@ test('Кнопки веб-интерфейса: форма, ошибки, отм
     let form=doc.getElementById('deposit-form');
     assert.equal(form.elements.account,undefined);
     assert.equal(form.elements.product.tagName,'SELECT');
-    assert.equal(form.elements.product.options.length,3);
+    assert.equal(form.elements.product.options.length,5);
+    const choose = product => {
+      form.elements.product.value = product;
+      form.elements.product.dispatchEvent(new w.Event('change'));
+    };
+    assert.ok(form.elements.months.disabled);
+    choose('Срочный');
+    assert.deepEqual([...form.elements.months.options].slice(1).map(o => o.text),['3 месяца','4 месяца','5 месяцев']);
+    form.elements.months.value='5';
+    choose('Детская копилка');
+    assert.ok(form.elements.months.disabled);
+    assert.equal(form.elements.months.value,'0');
+    assert.equal(form.elements.months.selectedOptions[0].text,'Бессрочно');
+    choose(row.product);
+    assert.equal(form.elements.months.value,'');
+    assert.equal(form.elements.months.options[3].text, '2 года');
     for (const [key,value] of Object.entries({owner:'123', product:row.product, months:'12', amount:'1000', rate:'10'})) form.elements[key].value=value;
     await submit(form);
     assert.match(form.querySelector('.error').textContent,/без цифр/);
@@ -59,7 +74,7 @@ test('Кнопки веб-интерфейса: форма, ошибки, отм
     await button('Изменить');
     form=doc.getElementById('deposit-form');
     assert.equal(form.elements.account.readOnly,true);
-    form.elements.product.value='Стабильный доход';
+    choose('Стабильный доход'); form.elements.months.value='12';
     saveError=false; await submit(form);
     assert.equal(rows[0].product,'Стабильный доход');
     await click('filters');

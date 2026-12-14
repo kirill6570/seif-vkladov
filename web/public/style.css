@@ -759,3 +759,8 @@ body:has(dialog[open]) { overflow: hidden; }
     color: #333;
   }
 }
+
+#savings-income:not([hidden]) { display: block; margin-top: 0.5rem; line-height: 1.4; }
+#deposit-form select { min-width: 0; width: 100%; text-overflow: ellipsis; }
+#deposit-form select:disabled { opacity: 1; color: inherit; -webkit-text-fill-color: currentColor; }
+#term-note { line-height: 1.45; }

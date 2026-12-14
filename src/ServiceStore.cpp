@@ -185,9 +185,9 @@ void ServiceStore::addDeposit(const string& login, const string& password, const
 
 void ServiceStore::updateDeposit(const string& login, const string& password, const Deposit& deposit) {
     requireClient(login, password);
-    validateInput(deposit);
     BankStore store(accountPath(login) / "deposits.bin", key); Deposit before;
     if (!store.find(deposit.account, before)) throw runtime_error("Вклад не найден.");
+    validateInput(deposit, &before);
     store.update(deposit);
     event(login, false, "Изменение вклада", deposit.account, encode(before), encode(deposit));
 }

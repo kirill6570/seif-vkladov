@@ -25,7 +25,7 @@ string depositDetails(const Deposit& deposit) {
         "\nДата открытия: " + deposit.opened +
         "\nСумма: " + money(deposit.kopecks) + " ₽" +
         "\nСтавка: " + money(deposit.rateBasisPoints) + "% годовых" +
-        "\nСрок: " + to_string(deposit.months) + " мес.";
+        "\nСрок: " + termLabel(deposit.months);
 }
 
 void showOperation(GtkWindow* parent, BankStore& store, Operation operation) {
@@ -66,8 +66,8 @@ void showOperation(GtkWindow* parent, BankStore& store, Operation operation) {
             string result = depositDetails(deposit);
             if (calculate) {
                 uint64_t interest = projectedInterest(deposit);
-                result += "\n\nПредполагаемый доход: " + money(interest) + " ₽";
-                result += "\nИтого в конце срока: " + money(deposit.kopecks + interest) + " ₽";
+                result += string(deposit.months ? "\n\nДоход за срок: " : "\n\nОценка за месяц: ") + money(interest) + " ₽";
+                if (deposit.months) result += "\nИтого в конце срока: " + money(deposit.kopecks + interest) + " ₽";
                 result += "\nРасчёт без капитализации и учёта налогов.";
             }
             notify(GTK_WINDOW(dialog), result);

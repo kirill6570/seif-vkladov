@@ -112,12 +112,13 @@ void showMaturities(GtkWindow* parent, const vector<Deposit>& deposits) {
     g_date_set_time_t(today.get(), time(nullptr));
     try {
         for (const Deposit& deposit : deposits) {
+            if (deposit.months == 0) continue;
             auto end = maturity(deposit);
             int days = g_date_days_between(today.get(), end.get());
             if (days < 0 || days > 30) continue;
             char formatted[24];
             g_date_strftime(formatted, sizeof formatted, "%d.%m.%Y", end.get());
-            rows.push_back({days, formatted, deposit.account, deposit.owner});
+            rows.push_back({days, formatted, "•••• " + deposit.account.substr(16), deposit.owner});
         }
     } catch (...) {
         gtk_widget_destroy(dialog);

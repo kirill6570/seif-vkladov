@@ -183,9 +183,9 @@ gboolean confirmAction(gpointer data) {
             gtk_entry_set_text(GTK_ENTRY(entries[0]), driver->password); driver->passwordEntered = true;
             gtk_dialog_response(GTK_DIALOG(w), GTK_RESPONSE_ACCEPT); g_list_free(windows); return G_SOURCE_REMOVE;
         }
-        if (!driver->filled && title.find("Изменение") != string::npos && entries.size() == 7) {
+        if (!driver->filled && title.find("Изменение") != string::npos && entries.size() == 5) {
             reverse(entries.begin(), entries.end());
-            gtk_entry_set_text(GTK_ENTRY(entries[4]), "200,00"); driver->filled = true;
+            gtk_entry_set_text(GTK_ENTRY(entries[3]), "200,00"); driver->filled = true;
             gtk_dialog_response(GTK_DIALOG(w), GTK_RESPONSE_ACCEPT); g_list_free(windows); return G_SOURCE_CONTINUE;
         }
     }
@@ -268,8 +268,8 @@ int main(int argc, char** argv) {
         auto createdClient = login(sock, clientRole);
         if (!createdClient || clientRole || !registration.invalidRejected || !registration.spacingRejected || !registration.passwordRejected || !registration.visibilityChecked || !registration.localized) throw runtime_error("Ошибка проверки логина и регистрации через окно.");
         bob.registerClient();
-        alice.add({"00000000000000000001", "Иванов Иван Иванович", "Накопительный", "2026-12-01", 10000, 100, 12});
-        bob.add({"00000000000000000002", "Петров Пётр Петрович", "Накопительный", "2026-12-01", 20000, 100, 12});
+        alice.add({"00000000000000000001", "Иванов Иван Иванович", "Долгосрочный", "2026-12-01", 10000, 100, 12});
+        bob.add({"00000000000000000002", "Петров Пётр Петрович", "Долгосрочный", "2026-12-01", 20000, 100, 12});
         Credentials values[]{ {"Иванов Иван Иванович", testSecret1.c_str(), false}, {"Сидоров Сергей Сергеевич", testSecret0.c_str(), true} };
         for (auto& credential : values) {
             bool isAdmin = false; g_timeout_add(100, submitLogin, &credential);

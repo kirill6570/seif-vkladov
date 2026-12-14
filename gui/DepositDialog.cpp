@@ -72,12 +72,42 @@ void setupDateEntry(GtkWidget* entry) {
         setDateText(editable, digits, dateCursor(from));
     }), nullptr);
 }
+const char* choice(GtkWidget* widget) {
+    const auto* id = gtk_combo_box_get_active_id(GTK_COMBO_BOX(widget));
+    return id ? id : "";
+}
+
+struct TermSelector {
+    GtkWidget* field;
+    const Deposit* original;
+
+    void refresh(const string& product) const {
+        auto* box = GTK_COMBO_BOX_TEXT(field);
+        gtk_combo_box_text_remove_all(box);
+        const auto& terms = productTerms(product);
+        const bool perpetual = terms.size() == 1 && terms.front() == 0;
+        const bool same = original && original->product == product;
+        if (!perpetual)
+            gtk_combo_box_text_append_text(box, product.empty() ? "Сначала выберите продукт" : "Выберите срок");
+        for (auto months : terms)
+            gtk_combo_box_text_append(box, to_string(months).c_str(), termLabel(months).c_str());
+        if (same && find(terms.begin(), terms.end(), original->months) == terms.end()) {
+            const string label = termLabel(original->months) + " (прежний срок)";
+            gtk_combo_box_text_append(box, to_string(original->months).c_str(), label.c_str());
+        }
+        if (same) gtk_combo_box_set_active_id(GTK_COMBO_BOX(box), to_string(original->months).c_str());
+        else gtk_combo_box_set_active(GTK_COMBO_BOX(box), 0);
+        gtk_widget_set_sensitive(field, !product.empty() && !perpetual);
+        gtk_widget_set_tooltip_text(field, perpetual ? "Нет даты окончания. Доход оценивается за месяц." : nullptr);
+    }
+};
+
 }
 
 bool requestDeposit(GtkWindow* parent, Deposit& deposit,
                     const filesystem::path& demoScreens, bool editing,
                     const function<void(const Deposit&)>& save) {
-    GtkWidget* dialog = gtk_dialog_new_with_buttons(editing ? "Изменение вклада" : "Новый вклад", parent,
+    GtkWidget* dialog = gtk_dialog_new_with_buttons(editing ? "Изменение вклада" : "Новый вклад или счёт", parent,
         GTK_DIALOG_MODAL, "Отмена", GTK_RESPONSE_CANCEL,
         "Проверить и сохранить", GTK_RESPONSE_ACCEPT, nullptr);
     gtk_window_set_default_size(GTK_WINDOW(dialog), 720, 560);
@@ -87,55 +117,57 @@ bool requestDeposit(GtkWindow* parent, Deposit& deposit,
     gtk_style_context_add_class(gtk_widget_get_style_context(primary), "suggested-action");
     setMargins(content, 24);
     gtk_box_set_spacing(GTK_BOX(content), 12);
-    gtk_box_pack_start(GTK_BOX(content), textLabel(editing ? "Изменение вклада" : "Добавление вклада", "title"), false, false, 0);
-    gtk_box_pack_start(GTK_BOX(content), textLabel("Укажите данные вкладчика и условия вклада", "secure"), false, false, 0);
+    gtk_box_pack_start(GTK_BOX(content), textLabel(editing ? "Изменение вклада" : "Добавление вклада или счёта", "title"), false, false, 0);
+    gtk_box_pack_start(GTK_BOX(content), textLabel("Выберите продукт. Доступные сроки появятся в списке.", "secure"), false, false, 0);
     GtkWidget* grid = gtk_grid_new();
     gtk_grid_set_row_spacing(GTK_GRID(grid), 10);
     gtk_grid_set_column_spacing(GTK_GRID(grid), 20);
-    const array<const char*, 7> names = {"Номер вклада", "Фамилия, имя, отчество вкладчика",
+    const array<const char*, 7> names = {"Номер", "Фамилия, имя, отчество вкладчика",
         "Банковский продукт", "Дата открытия (ГГГГ.ММ.ДД)", "Сумма, ₽",
-        "Ставка в год, % (0,01–25)", "Срок в месяцах"};
+        "Ставка в год, % (0,01–25)", "Срок"};
     array<GtkWidget*, 7> entries{};
     for (size_t i = 0; i < entries.size(); ++i) {
         GtkWidget* field = nullptr;
-        if (i == 2) {
-            field = gtk_combo_box_text_new_with_entry();
-            for (const auto& product : bankProducts())
-                gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(field), product.c_str());
-            entries[i] = gtk_bin_get_child(GTK_BIN(field));
-            gtk_editable_set_editable(GTK_EDITABLE(entries[i]), false);
-            gtk_entry_set_placeholder_text(GTK_ENTRY(entries[i]), "Выберите продукт из списка");
-        } else {
-            field = entries[i] = gtk_entry_new();
-        }
+        field = entries[i] = (i == 2 || i == 6) ? gtk_combo_box_text_new() : gtk_entry_new();
         gtk_widget_set_hexpand(entries[i], true);
         gtk_grid_attach(GTK_GRID(grid), textLabel(names[i]), 0, static_cast<int>(i), 1, 1);
         gtk_grid_attach(GTK_GRID(grid), field, 1, static_cast<int>(i), 1, 1);
     }
+    auto* products = GTK_COMBO_BOX_TEXT(entries[2]);
+    gtk_combo_box_text_append_text(products, "Выберите продукт");
+    for (const auto& name : bankProducts())
+        gtk_combo_box_text_append(products, name.c_str(), name.c_str());
+    if (editing && productTerms(deposit.product).empty())
+        gtk_combo_box_text_append(products, deposit.product.c_str(), (deposit.product + " (архивный)").c_str());
+    TermSelector term{entries[6], editing ? &deposit : nullptr};
+    g_signal_connect(products, "changed", G_CALLBACK(+[](GtkComboBox* box, gpointer data) {
+        static_cast<TermSelector*>(data)->refresh(choice(GTK_WIDGET(box)));
+    }), &term);
+    gtk_combo_box_set_active(GTK_COMBO_BOX(products), 0);
     setupDateEntry(entries[3]);
     gtk_editable_set_editable(GTK_EDITABLE(entries[0]), false);
-    if (!editing) {
+    if (editing) {
+        gtk_entry_set_text(GTK_ENTRY(entries[0]), deposit.account.c_str());
+        gtk_entry_set_text(GTK_ENTRY(entries[1]), deposit.owner.c_str());
+        gtk_combo_box_set_active_id(GTK_COMBO_BOX(products), deposit.product.c_str());
+        gtk_entry_set_text(GTK_ENTRY(entries[3]), deposit.opened.c_str());
+        gtk_entry_set_text(GTK_ENTRY(entries[4]), money(deposit.kopecks).c_str());
+        gtk_entry_set_text(GTK_ENTRY(entries[5]), money(deposit.rateBasisPoints).c_str());
+    } else {
         gtk_entry_set_text(GTK_ENTRY(entries[0]), generateAccount().c_str());
         gtk_widget_set_tooltip_text(entries[0], "Номер присвоен автоматически");
         gtk_widget_grab_focus(entries[1]);
     }
-    if (editing) {
-        const array<string, 7> values = {deposit.account, deposit.owner, deposit.product,
-            deposit.opened, money(deposit.kopecks), money(deposit.rateBasisPoints),
-            to_string(deposit.months)};
-        for (size_t i = 0; i < entries.size(); ++i) {
-            gtk_entry_set_text(GTK_ENTRY(entries[i]), values[i].c_str());
-        }
-    }
     gtk_box_pack_start(GTK_BOX(content), grid, true, true, 8);
-
     gtk_widget_show_all(dialog);
     if (!demoScreens.empty()) {
-        const array<const char*, 7> values = {"00000000000000000001", "Иванов Иван Иванович",
-            "Накопительный", "2026-11-20", "100000,00", "10,00", "12"};
-        for (size_t i = 0; i < entries.size(); ++i) {
-            gtk_entry_set_text(GTK_ENTRY(entries[i]), values[i]);
-        }
+        gtk_entry_set_text(GTK_ENTRY(entries[0]), "00000000000000000001");
+        gtk_entry_set_text(GTK_ENTRY(entries[1]), "Иванов Иван Иванович");
+        gtk_combo_box_set_active_id(GTK_COMBO_BOX(products), "Долгосрочный");
+        gtk_entry_set_text(GTK_ENTRY(entries[3]), "2026-11-20");
+        gtk_entry_set_text(GTK_ENTRY(entries[4]), "100000,00");
+        gtk_entry_set_text(GTK_ENTRY(entries[5]), "10,00");
+        gtk_combo_box_set_active_id(GTK_COMBO_BOX(entries[6]), "12");
         struct Response { GtkWidget* dialog; filesystem::path file; };
         auto* response = new Response{dialog, demoScreens / "02-form.png"};
         g_timeout_add(400, [](gpointer data) -> gboolean {
@@ -149,9 +181,9 @@ bool requestDeposit(GtkWindow* parent, Deposit& deposit,
     while (true) {
         int response = gtk_dialog_run(GTK_DIALOG(dialog));
         if (response != GTK_RESPONSE_ACCEPT) {
-            bool filled = false;
+            bool filled = *choice(entries[2]);
             for (size_t i = 1; i < entries.size(); ++i) {
-                if (*gtk_entry_get_text(GTK_ENTRY(entries[i]))) filled = true;
+                if (GTK_IS_ENTRY(entries[i]) && *gtk_entry_get_text(GTK_ENTRY(entries[i]))) filled = true;
             }
             if (filled && !confirm(GTK_WINDOW(dialog), "Закрыть форму без сохранения введённых данных?")) continue;
             break;
@@ -160,19 +192,19 @@ bool requestDeposit(GtkWindow* parent, Deposit& deposit,
             Deposit result;
             result.account = gtk_entry_get_text(GTK_ENTRY(entries[0]));
             result.owner = gtk_entry_get_text(GTK_ENTRY(entries[1]));
-            result.product = gtk_entry_get_text(GTK_ENTRY(entries[2]));
+            result.product = choice(entries[2]);
+            if (result.product.empty()) throw runtime_error("Выберите банковский продукт.");
+            const string selectedTerm = choice(entries[6]);
+            if (selectedTerm.empty()) throw runtime_error("Выберите срок из списка.");
+            result.months = static_cast<uint32_t>(stoul(selectedTerm));
             result.opened = gtk_entry_get_text(GTK_ENTRY(entries[3]));
             replace(result.opened.begin(), result.opened.end(), '.', '-');
             result.kopecks = readDecimal(entries[4], "Сумма");
             uint64_t rate = readDecimal(entries[5], "Ставка");
-            uint64_t months = readUnsigned(entries[6], "Срок");
             if (rate == 0 || rate > 2500)
                 throw runtime_error("Введите ставку от 0,01 до 25 % годовых.");
-            if (months == 0 || months > 120)
-                throw runtime_error("Введите срок от 1 до 120 месяцев.");
             result.rateBasisPoints = static_cast<uint32_t>(rate);
-            result.months = static_cast<uint32_t>(months);
-            validateInput(result);
+            validateInput(result, editing ? &deposit : nullptr);
             // При ошибке сохранения форма остаётся открытой вместе с введёнными данными.
             if (save) {
                 save(result);

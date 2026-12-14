@@ -43,8 +43,8 @@ int main(int argc, char** argv) {
         alice.registerClient(); bob.registerClient(); alice.authenticate(); bob.authenticate();
         if (admin.hasAdmin()) throw runtime_error("Клиент назначен администратором при регистрации.");
         admin.setupAdmin(); admin.authenticate();
-        Deposit a{"00000000000000000001", "Иванов Иван Иванович", "Накопительный", "2026-12-01", 10000, 100, 12};
-        Deposit b{"00000000000000000002", "Петров Пётр Петрович", "Накопительный", "2026-12-01", 20000, 100, 12};
+        Deposit a{"00000000000000000001", "Иванов Иван Иванович", "Долгосрочный", "2026-12-01", 10000, 100, 12};
+        Deposit b{"00000000000000000002", "Петров Пётр Петрович", "Долгосрочный", "2026-12-01", 20000, 100, 12};
         alice.add(a); bob.add(b);
         auto rejects = [&](const Deposit& invalid) {
             bool denied = false;
@@ -63,7 +63,14 @@ int main(int argc, char** argv) {
             else rejects(invalid);
         }
         { Deposit invalid = a; invalid.kopecks = 0; rejects(invalid); }
-        for (const auto& product : bankProducts()) { Deposit valid = a; valid.product = product; validateInput(valid); }
+        for (const auto& product : bankProducts()) {
+            for (auto term : productTerms(product)) {
+                Deposit valid = a;
+                valid.product = product;
+                valid.months = term;
+                validateInput(valid);
+            }
+        }
         for (const string suffix : {"-1\n100\n12\n", "100\n-4294967295\n12\n", "100\n100\n4294967297\n", "100.5\n100\n12\n", "18446744073709551616\n100\n12\n"}) {
             bool denied = false;
             try { decode(a.account + "\n" + a.owner + "\n" + a.product + "\n" + a.opened + "\n" + suffix); } catch (...) { denied = true; }

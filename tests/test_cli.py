@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory() as folder:
     account = numbers[0]
     other = 'Волков Илья Олегович'
     second = run(folder, [
-        login, password, '4', account, '5', account, other, '2', '2026-11-20',
+        login, password, '4', account, '5', account, other, '5', '2026-11-20',
         '10000000', '1000', '12', 'да', '9', '2', '10', account,
         '7', '8000000', '8', login, password, '6', account, 'да', '2', '0'
     ])

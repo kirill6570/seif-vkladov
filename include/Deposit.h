@@ -13,7 +13,9 @@ struct Deposit {
 
 string generateAccount();
 const vector<string>& bankProducts();
-void validateInput(const Deposit& d);
+const vector<uint32_t>& productTerms(const string& product);
+string termLabel(uint32_t months);
+void validateInput(const Deposit& d, const Deposit* original = nullptr);
 void validate(const Deposit& d);
 string encode(const Deposit& d);
 Deposit decode(const string& text);

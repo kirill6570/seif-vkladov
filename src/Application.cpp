@@ -104,7 +104,7 @@ void processDeposit(BankStore& store, MenuAction menuAction) {
         }
     } else if (menuAction == MenuAction::CalculateInterest) {
         uint64_t interest = projectedInterest(deposit);
-        cout << "Простые проценты без капитализации: " << interest / 100 << '.' << setfill('0')
+        cout << (deposit.months ? "Простые проценты без капитализации: " : "Оценка за месяц: ") << interest / 100 << '.' << setfill('0')
              << setw(2) << interest % 100 << setfill(' ') << " руб.\n";
     }
 }

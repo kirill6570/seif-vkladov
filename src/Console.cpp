@@ -69,7 +69,14 @@ Deposit inputDeposit(const string& account) {
         deposit.opened = ask("Дата открытия ГГГГ-ММ-ДД: ");
         deposit.kopecks = number("Сумма в копейках: ", 1, 1000000000000ULL);
         deposit.rateBasisPoints = number("Ставка в базисных пунктах (1000 = 10%): ", 1, 2500);
-        deposit.months = number("Срок в месяцах: ", 1, 120);
+        const auto& terms = productTerms(deposit.product);
+        if (terms.front() == 0) cout << "Бессрочно\n";
+        else {
+            cout << "Сроки в месяцах:";
+            for (auto term : terms) cout << ' ' << term;
+            cout << '\n';
+            deposit.months = number("Срок в месяцах: ", 1, 120);
+        }
         try {
             validateInput(deposit);
             return deposit;
@@ -83,7 +90,7 @@ void show(const Deposit& deposit) {
     cout << deposit.account << " | " << deposit.owner << " | " << deposit.product << " | "
          << deposit.opened << " | " << deposit.kopecks / 100 << '.' << setfill('0') << setw(2)
          << deposit.kopecks % 100 << setfill(' ') << " руб. | " << deposit.rateBasisPoints / 100.0
-         << "% | " << deposit.months << " мес.\n";
+         << "% | " << termLabel(deposit.months) << "\n";
 }
 
 void identity() {

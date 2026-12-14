@@ -175,7 +175,7 @@ void BankWindow::appendRow(const Deposit& deposit) {
     gtk_list_store_append(rows, &row);
     string amount = money(deposit.kopecks);
     string rate = money(deposit.rateBasisPoints) + "%";
-    string months = to_string(deposit.months) + " мес.";
+    string months = termLabel(deposit.months);
     gtk_list_store_set(rows, &row, 0, deposit.account.c_str(), 1, deposit.owner.c_str(),
         2, deposit.product.c_str(), 3, deposit.opened.c_str(), 4, amount.c_str(),
         5, rate.c_str(), 6, months.c_str(), -1);

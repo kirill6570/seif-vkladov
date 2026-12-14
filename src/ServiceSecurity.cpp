@@ -37,7 +37,7 @@ void copyTree(const fs::path& source, const fs::path& target) {
 }
 string describe(const string& encoded) {
     if (encoded.empty()) return "—";
-    try { auto d = decode(encoded); return "Номер: " + d.account + "\nВкладчик: " + d.owner + "\nПродукт: " + d.product + "\nОткрыт: " + d.opened + "\nСумма, коп.: " + to_string(d.kopecks) + "\nСтавка, базисные пункты: " + to_string(d.rateBasisPoints) + "\nСрок, мес.: " + to_string(d.months); }
+    try { auto d = decode(encoded); return "Номер: " + d.account + "\nВкладчик: " + d.owner + "\nПродукт: " + d.product + "\nОткрыт: " + d.opened + "\nСумма, коп.: " + to_string(d.kopecks) + "\nСтавка, базисные пункты: " + to_string(d.rateBasisPoints) + "\nСрок: " + termLabel(d.months); }
     catch (...) { return encoded; }
 }
 string line(const vector<string>& e) { return e[1] + " | " + e[2] + " | " + e[3] + "\n" + e[4] + (e[5].empty() ? "" : "\nВклад: " + e[5]) + "\nРезультат: " + e[8] + (e[6].empty() && e[7].empty() ? "" : "\nБыло:\n" + describe(e[6]) + "\nСтало:\n" + describe(e[7])); }
@@ -269,5 +269,17 @@ string ServiceStore::statement(const string& login, const string& password, bool
     int end = days[month - 1] + (month == 2 && year % 4 == 0 && (year % 100 != 0 || year % 400 == 0));
     ostringstream maturity; maturity << setw(4) << setfill('0') << year << '-' << setw(2) << month << '-' << setw(2) << min(day, end);
     event(login, admin, "Формирование выписки", account);
-    return "СЕЙФ ВКЛАДОВ\nВыписка по вкладу\n\nВыгружено: " + login + " (" + (admin ? "администратор" : "клиент") + "), " + security::stamp() + "\n\nНомер вклада: " + d.account + "\nФамилия, имя, отчество: " + d.owner + "\nБанковский продукт: " + d.product + "\nДата открытия: " + d.opened + "\nДата окончания: " + maturity.str() + "\nСумма: " + money(d.kopecks) + " руб.\nГодовая ставка: " + money(d.rateBasisPoints) + "%\nСрок: " + to_string(d.months) + " мес.\nРасчётный доход: " + money(projectedInterest(d)) + " руб.\nСумма с доходом: " + money(d.kopecks + projectedInterest(d)) + " руб.\n\nДоход рассчитан без капитализации. Выписка отражает сведения локального хранилища на момент формирования.";
+    const string heading = "СЕЙФ ВКЛАДОВ\n" + string(d.months ? "Выписка по вкладу" : "Выписка по счёту") +
+        "\n\nВыгружено: " + login + " (" + (admin ? "администратор" : "клиент") + "), " + security::stamp() +
+        "\n\nНомер: " + d.account + "\nФамилия, имя, отчество: " + d.owner +
+        "\nБанковский продукт: " + d.product + "\nДата открытия: " + d.opened +
+        "\nСумма: " + money(d.kopecks) + " руб.\nГодовая ставка: " + money(d.rateBasisPoints) +
+        "%\nСрок: " + termLabel(d.months);
+    const auto income = projectedInterest(d);
+    if (!d.months)
+        return heading + "\nОценка дохода за месяц: " + money(income) +
+            " руб.\n\nРасчёт за 1/12 года при неизменных сумме и ставке, без капитализации.";
+    return heading + "\nДата окончания: " + maturity.str() +
+        "\nРасчётный доход: " + money(income) + " руб.\nСумма с доходом: " +
+        money(d.kopecks + income) + " руб.\n\nДоход рассчитан без капитализации. Выписка отражает сведения локального хранилища на момент формирования.";
 }

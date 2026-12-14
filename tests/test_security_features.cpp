@@ -27,7 +27,7 @@ int main() {
         require(validStep == 2, "Неверный шаг TOTP.");
         require(security::verifyTotp(rfcSecret, security::totp(rfcSecret, 60), 2, 60) == -1, "TOTP разрешает повтор кода.");
         require(security::verifyTotp(rfcSecret, "abcdef", -1, 60) == -1, "TOTP принял буквы.");
-        Deposit d{"00000000000000000001", alice, "Накопительный", "2026-01-31", 10000000, 1000, 1};
+        Deposit d{"00000000000000000001", alice, "Срочный", "2026-01-31", 10000000, 1000, 1};
         string addId = security::hex(randomBytes(16)), backup;
         {
             ServiceStore s(root, initial);

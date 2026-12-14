@@ -145,7 +145,7 @@ int main(int argc, char** argv) {
         store.add(deposit);
         DialogTest found{"Поиск вклада", deposit.account, "Тестовый вкладчик"};
         DialogTest missing{"Поиск вклада", "00000000000000000002", "Вклад с таким номером не найден."};
-        DialogTest interest{"Расчёт дохода", deposit.account, "Предполагаемый доход: 10000,00 ₽"};
+        DialogTest interest{"Расчёт дохода", deposit.account, "Доход за срок: 10000,00 ₽"};
         checkDialog(store, found, false);
         checkDialog(store, missing, false);
         checkDialog(store, interest, true);

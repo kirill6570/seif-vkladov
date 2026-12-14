@@ -75,7 +75,7 @@ function client() {
 }
 const deposit = {
   owner: "Иванов Иван Иванович",
-  product: "Накопительный",
+  product: "Долгосрочный",
   opened: "2026-12-12",
   kopecks: 12345678,
   rateBasisPoints: 1250,
@@ -163,6 +163,15 @@ test("Браузерный клиент: доступ, валидация, оп�
     );
     const catalog = await a.call("products");
     assert.ok(catalog.products.includes(deposit.product));
+    assert.deepEqual(catalog.terms["Детская копилка"], [0]);
+    assert.deepEqual(catalog.terms["Долгосрочный"], [12, 18, 24, 36]);
+    for (const [product, months] of [["Срочный", 4], ["Накопительный счёт", 0],
+      ["Детская копилка", 0], ["Долгосрочный", 36], [deposit.product, 12]]) {
+      const updated = {...deposit, product, months};
+      const r = await a.call("deposits/save", {deposit:updated, edit:true});
+      assert.equal(r.status, 200, r.error);
+      assert.deepEqual((await a.call("deposits")).deposits, [updated]);
+    }
     const junk = "0(*8?:№%?*??:";
     for (const patch of [
       ...Object.keys(deposit).map(key => ({[key]:junk})),
@@ -173,7 +182,7 @@ test("Браузерный клиент: доступ, валидация, оп�
       {owner: "Иванов Иван"}, {owner: "Иванов  Иван Иванович"},
       {owner: "Иванов Иван Иванович "}, {owner: "Иванов Ivаn Иванович"},
       {kopecks: 0}, {kopecks: -1}, {kopecks: 1000000000001},
-      {rateBasisPoints: 10001}, {months: 0}, {months: 121},
+      {rateBasisPoints: 10001}, {months: 0}, {months: 121}, {product:"Детская копилка", months:3}, {product:"Срочный", months:24}, {product:"Долгосрочный", months:5},
       {opened: "2026-13-01"}, {opened: "2025-02-29"}
     ]) {
       const result = await a.call("deposits/save", {deposit: {...deposit, ...patch}, edit: true});

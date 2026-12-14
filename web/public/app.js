@@ -191,7 +191,7 @@ function showUser() {
   $("identity").hidden = !signed;
   if (signed) {
     $("user-name").textContent = user.login;
-    $("dashboard-title").textContent = user.admin ? "Все вклады" : "Мои вклады";
+    $("dashboard-title").textContent = user.admin ? "Все вклады и счета" : "Мои вклады и счета";
     $("dashboard-role").textContent = user.admin
       ? "Администрирование"
       : "Личный кабинет";
@@ -231,10 +231,22 @@ async function loadDeposits() {
     $("loading").hidden = true;
   }
 }
+function termLabel(months) {
+  if (months === 0) return "Бессрочно";
+  if (months === 18) return "1 год 6 месяцев";
+  const years = months % 12 === 0;
+  const n = years ? months / 12 : months;
+  const forms = years ? {one: "год", few: "года", many: "лет"}
+                      : {one: "месяц", few: "месяца", many: "месяцев"};
+  return n + " " + forms[new Intl.PluralRules("ru").select(n)];
+}
 function interest(d) {
-  return Math.floor(
-    (d.kopecks * d.rateBasisPoints * d.months + 60000) / 120000,
-  );
+  // В копейках промежуточное произведение может выйти за пределы точности Number.
+  const numerator = BigInt(d.kopecks) * BigInt(d.rateBasisPoints) * BigInt(d.months || 1);
+  return Number((numerator + 60000n) / 120000n);
+}
+function incomeTitle(d) {
+  return d.months ? "Доход за срок" : "Оценка за месяц";
 }
 function selected() {
   const query = $("search").value.toLocaleLowerCase("ru");
@@ -256,9 +268,12 @@ function renderDeposits() {
   $("total").textContent = money(
     deposits.reduce((sum, d) => sum + d.kopecks, 0),
   );
-  $("interest").textContent = money(
-    deposits.reduce((sum, d) => sum + interest(d), 0),
-  );
+  const fixed = deposits.filter(d => d.months > 0);
+  const savings = deposits.filter(d => d.months === 0);
+  const income = rows => money(rows.reduce((sum, d) => sum + interest(d), 0));
+  $("interest").textContent = income(fixed);
+  $("savings-income").hidden = !savings.length;
+  $("savings-income").textContent = "По бессрочным счетам за месяц ≈ " + income(savings);
   $("count").textContent = deposits.length;
   const rows = selected();
   $("filter-status").hidden = !filters.minimum;
@@ -267,13 +282,13 @@ function renderDeposits() {
   const container = $("deposits");
   container.replaceChildren();
   if (!rows.length) {
-    container.innerHTML = `<div class="panel empty"><h2>${deposits.length ? "Ничего не найдено" : "Вкладов пока нет"}</h2><p>${deposits.length ? "Попробуйте изменить условия поиска или отбора." : user.admin ? "Здесь появятся вклады зарегистрированных пользователей." : "Добавьте первый вклад и сохраните его условия."}</p></div>`;
+    container.innerHTML = `<div class="panel empty"><h2>${deposits.length ? "Ничего не найдено" : "Пока нет вкладов и счетов"}</h2><p>${deposits.length ? "Попробуйте изменить условия поиска или отбора." : user.admin ? "Здесь появятся вклады зарегистрированных пользователей." : "Выберите вклад или счёт и сохраните его условия."}</p></div>`;
     return;
   }
   for (const d of rows) {
     const card = document.createElement("article");
     card.className = "panel deposit";
-    card.innerHTML = `<div class="deposit-top"><h2>${escape(d.product)}</h2><span>${escape(d.rateBasisPoints / 100)} %</span></div><div class="owner">${escape(d.owner)}</div><div class="amount">${money(d.kopecks)}</div><div class="account">Номер вклада: ${"•".repeat(16)}${escape(d.account.slice(-4))}</div><dl><div><dt>Дата открытия</dt><dd>${date(d.opened)}</dd></div><div><dt>Срок</dt><dd>${d.months} мес.</dd></div><div><dt>Ожидаемый доход</dt><dd>${money(interest(d))}</dd></div><div><dt>Ставка в год</dt><dd>${d.rateBasisPoints / 100} %</dd></div></dl><div class="card-actions"></div>`;
+    card.innerHTML = `<div class="deposit-top"><h2>${escape(d.product)}</h2><span>${escape(d.rateBasisPoints / 100)} %</span></div><div class="owner">${escape(d.owner)}</div><div class="amount">${money(d.kopecks)}</div><div class="account">Номер: ${"•".repeat(16)}${escape(d.account.slice(-4))}</div><dl><div><dt>Дата открытия</dt><dd>${date(d.opened)}</dd></div><div><dt>Срок</dt><dd>${termLabel(d.months)}</dd></div><div><dt>${incomeTitle(d)}</dt><dd>${money(interest(d))}</dd></div><div><dt>Ставка в год</dt><dd>${d.rateBasisPoints / 100} %</dd></div></dl><div class="card-actions"></div>`;
     const actions = card.querySelector(".card-actions");
     const add = (text, handler, className = "secondary") => {
       const button = document.createElement("button");
@@ -327,18 +342,44 @@ function dateMask(input) {
   });
 }
 async function editDeposit(d) {
-  let products;
-  try { products = (await api("products")).products; }
+  let products, terms;
+  try { ({products, terms} = await api("products")); }
   catch (error) { toast(error.message); return; }
   dialog(
-    d ? "Изменение вклада" : "Добавление вклада",
-    `<p class="muted">${d ? "Номер вклада изменить нельзя." : "При сохранении программа сама присвоит номер вклада."}</p><form id="deposit-form" novalidate><div class="form-grid">${d ? '<label class="wide">Номер вклада<input name="account" readonly></label>' : ""}<label class="wide">Фамилия, имя, отчество вкладчика<input name="owner" maxlength="60" required></label><label class="wide">Банковский продукт<select name="product" required><option value="">Выберите продукт</option>${products.map(product => `<option value="${escape(product)}">${escape(product)}</option>`).join("")}</select></label><label>Дата открытия — ДД.ММ.ГГГГ<input name="opened" inputmode="numeric" placeholder="ДД.ММ.ГГГГ" required></label><label>Сумма, ₽<input name="amount" inputmode="decimal" required></label><label>Ставка в год, % (0,01–25)<input name="rate" inputmode="decimal" required></label><label>Срок в месяцах<input name="months" inputmode="numeric" required></label></div><div class="dialog-actions"><button type="button" class="secondary" id="cancel-deposit">Отмена</button><button class="primary">Сохранить</button></div></form>`,
+    d ? "Изменение условий" : "Новый вклад или счёт",
+    `<p class="muted">${d ? "Номер изменить нельзя." : "При сохранении программа сама присвоит номер."}</p><form id="deposit-form" novalidate><div class="form-grid">${d ? '<label class="wide">Номер вклада<input name="account" readonly></label>' : ""}<label class="wide">Фамилия, имя, отчество вкладчика<input name="owner" maxlength="60" required></label><label class="wide">Банковский продукт<select name="product" required><option value="">Выберите продукт</option>${products.map(product => `<option value="${escape(product)}">${escape(product)}</option>`).join("")}</select></label><label>Дата открытия — ДД.ММ.ГГГГ<input name="opened" inputmode="numeric" placeholder="ДД.ММ.ГГГГ" required></label><label>Сумма, ₽<input name="amount" inputmode="decimal" required></label><label>Ставка в год, % (0,01–25)<input name="rate" inputmode="decimal" required></label><label>Срок<select name="months" required disabled aria-describedby="term-note"></select></label><small class="wide hint" id="term-note" hidden></small></div><div class="dialog-actions"><button type="button" class="secondary" id="cancel-deposit">Отмена</button><button class="primary">Сохранить</button></div></form>`,
   );
   const form = $("deposit-form"),
     f = form.elements;
   dateMask(f.opened);
+  const previousProduct = d && !products.includes(d.product);
+  if (previousProduct) f.product.add(new Option(d.product + " (архивный)", d.product));
+  function choices() {
+    const name = f.product.value;
+    const list = [...(Object.hasOwn(terms, name) ? terms[name] : [])];
+    if (d && name === d.product && !list.includes(d.months)) list.push(d.months);
+    return list;
+  }
+  function updateTerms() {
+    const name = f.product.value, list = choices();
+    const perpetual = list.length === 1 && list[0] === 0;
+    const original = d && name === d.product;
+    f.months.replaceChildren();
+    if (!perpetual) f.months.add(new Option(name ? "Выберите срок" : "Сначала выберите продукт", ""));
+    for (const m of list) {
+      const legacy = original && !terms[name]?.includes(m);
+      f.months.add(new Option(termLabel(m) + (legacy ? " (прежний срок)" : ""), String(m)));
+    }
+    f.months.disabled = !name || perpetual;
+    if (original) f.months.value = String(d.months);
+    const hint = $("term-note");
+    hint.textContent = perpetual ? "Счёт без даты окончания. Доход за месяц оценим при неизменных сумме и ставке."
+      : original && !terms[name]?.includes(d.months) ? "Старый срок можно оставить для этой записи." : "";
+    hint.hidden = !hint.textContent;
+  }
+  f.product.onchange = updateTerms;
   if (d) {
-    for (const key of ["account", "owner", "product", "months"])
+    for (const key of ["account", "owner", "product"])
       f[key].value = d[key];
     f.opened.value = date(d.opened);
     f.amount.value = (d.kopecks / 100).toFixed(2);
@@ -347,6 +388,7 @@ async function editDeposit(d) {
     f.owner.value = user.login;
     f.opened.value = date(new Date().toLocaleDateString("sv-SE"));
   }
+  updateTerms();
   const initialValues = JSON.stringify([...new FormData(form)]);
   $("dialog").onbeforeclose = () => {
     if (JSON.stringify([...new FormData(form)]) === initialValues) return true;
@@ -367,8 +409,9 @@ async function editDeposit(d) {
       };
       if (!/^\d{2}\.\d{2}\.\d{4}$/.test(f.opened.value))
         throw new Error("Введите дату в формате ДД.ММ.ГГГГ.");
-      if (!/^\d{1,3}$/.test(f.months.value))
-        throw new Error("Введите срок от 1 до 120 месяцев.");
+      if (!f.product.value) throw new Error("Выберите банковский продукт.");
+      if (!choices().some(m => String(m) === f.months.value))
+        throw new Error("Выберите срок из списка для этого продукта.");
       const deposit = {
         ...(d ? { account: d.account } : {}),
         owner: f.owner.value,
@@ -378,13 +421,11 @@ async function editDeposit(d) {
         rateBasisPoints: decimal(f.rate.value),
         months: Number(f.months.value),
       };
-      if (!deposit.product) throw new Error("Выберите банковский продукт.");
       if (!Number.isSafeInteger(deposit.kopecks) || deposit.kopecks < 1 || deposit.kopecks > 1e12)
         throw new Error("Введите сумму от 0,01 до 10 млрд рублей.");
       if (deposit.rateBasisPoints < 1 || deposit.rateBasisPoints > 2500)
         throw new Error("Введите ставку от 0,01 до 25 % годовых.");
-      if (deposit.months < 1 || deposit.months > 120)
-        throw new Error("Введите срок от 1 до 120 месяцев.");
+
       submit.disabled = true;
       const result = await api("deposits/save", { deposit, edit: !!d });
       $("dialog").close();
@@ -401,7 +442,7 @@ $("add").onclick = () => editDeposit();
 function deleteDeposit(d) {
   dialog(
     "Удаление вклада",
-    `<p>Удалить вклад «${escape(d.product)}» с номером •••• ${escape(d.account.slice(-4))} на сумму ${money(d.kopecks)}?</p><p class="muted">Запись будет удалена из вашего хранилища.</p><div class="dialog-actions"><button class="secondary" id="delete-no">Нет, оставить</button><button class="danger" id="delete-yes">Да, удалить</button></div>`,
+    `<p>Удалить ${d.months ? "вклад" : "счёт"} «${escape(d.product)}» с номером •••• ${escape(d.account.slice(-4))} на сумму ${money(d.kopecks)}?</p><p class="muted">Запись будет удалена из вашего хранилища.</p><div class="dialog-actions"><button class="secondary" id="delete-no">Нет, оставить</button><button class="danger" id="delete-yes">Да, удалить</button></div>`,
   );
   $("delete-no").onclick = () => $("dialog").close();
   const yes = $("delete-yes"), no = $("delete-no"), owner = user;
@@ -426,8 +467,8 @@ function deleteDeposit(d) {
 }
 function showDetails(d) {
   dialog(
-    "Сведения о вкладе",
-    `<h3>${escape(d.product)}</h3><p>${escape(d.owner)}</p><p>Сумма: <strong>${money(d.kopecks)}</strong><br>Ставка: ${d.rateBasisPoints / 100} % годовых<br>Срок: ${d.months} мес.<br>Дата открытия: ${date(d.opened)}<br>Ожидаемый доход: ${money(interest(d))}</p><p class="hint">Расчёт по простой процентной ставке без капитализации.</p><button class="secondary" id="history">История изменений</button><div id="history-result"></div>`,
+    d.months ? "Сведения о вкладе" : "Сведения о счёте",
+    `<h3>${escape(d.product)}</h3><p>${escape(d.owner)}</p><p>Сумма: <strong>${money(d.kopecks)}</strong><br>Ставка: ${d.rateBasisPoints / 100} % годовых<br>Срок: ${termLabel(d.months)}<br>Дата открытия: ${date(d.opened)}<br>${incomeTitle(d)}: ${money(interest(d))}</p><p class="hint">${d.months ? "Простые проценты за весь срок без капитализации." : "Оценка за 1/12 года при неизменных сумме и ставке, без капитализации."}</p><button class="secondary" id="history">История изменений</button><div id="history-result"></div>`,
   );
   $("history").onclick = async () => {
     try {
@@ -554,7 +595,7 @@ $("report").onclick = () => {
         (d) => (!from || d.opened >= from) && (!to || d.opened <= to),
       );
       $("report-result").innerHTML =
-        `<section id="print-report"><h3>Сейф вкладов — отчёт</h3><p>Дата формирования: ${new Date().toLocaleString("ru-RU")}<br>Сформировал: ${escape(user.login)}<br>Период: ${from ? date(from) : "без ограничения"} — ${to ? date(to) : "без ограничения"}</p><div class="table-wrap"><table class="report-table"><thead><tr><th>Продукт</th><th>Дата</th><th>Сумма</th><th>Ставка</th><th>Доход</th></tr></thead><tbody>${rows.map((d) => `<tr><td data-label="Продукт">${escape(d.product)}</td><td data-label="Дата">${date(d.opened)}</td><td data-label="Сумма">${money(d.kopecks)}</td><td data-label="Ставка">${d.rateBasisPoints / 100} %</td><td data-label="Доход">${money(interest(d))}</td></tr>`).join("")}</tbody></table></div><p>Вкладов: ${rows.length}. Общая сумма: ${money(rows.reduce((s, d) => s + d.kopecks, 0))}.</p><p class="hint">Учебный расчёт. Не является банковской выпиской.</p></section><div class="dialog-actions"><button class="secondary" id="print">Печать / сохранить PDF</button></div>`;
+        `<section id="print-report"><h3>Сейф вкладов — отчёт</h3><p>Дата формирования: ${new Date().toLocaleString("ru-RU")}<br>Сформировал: ${escape(user.login)}<br>Период: ${from ? date(from) : "без ограничения"} — ${to ? date(to) : "без ограничения"}</p><div class="table-wrap"><table class="report-table"><thead><tr><th>Продукт</th><th>Дата</th><th>Сумма</th><th>Ставка</th><th>Срок</th><th>Доход</th></tr></thead><tbody>${rows.map((d) => `<tr><td data-label="Продукт">${escape(d.product)}</td><td data-label="Дата">${date(d.opened)}</td><td data-label="Сумма">${money(d.kopecks)}</td><td data-label="Ставка">${d.rateBasisPoints / 100} %</td><td data-label="Срок">${termLabel(d.months)}</td><td data-label="Доход">${money(interest(d))} ${d.months ? "за срок" : "за месяц (оценка)"}</td></tr>`).join("")}</tbody></table></div><p>Записей: ${rows.length}. Общая сумма: ${money(rows.reduce((s, d) => s + d.kopecks, 0))}.</p><p class="hint">Для бессрочных счетов приведена оценка за 1/12 года при неизменных сумме и ставке. Расчёт без капитализации.</p></section><div class="dialog-actions"><button class="secondary" id="print">Печать / сохранить PDF</button></div>`;
       $("print").onclick = () => window.print();
     } catch (error) {
       formError(form, error);

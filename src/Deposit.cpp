@@ -22,21 +22,68 @@ string generateAccount() {
     return account;
 }
 
-const vector<string>& bankProducts() {
-    static const vector<string> products{
-        "Накопительный", "Стабильный доход", "Срочный", "Пенсионный", "Детский"};
-    return products;
+namespace {
+struct Product {
+    string name;
+    vector<uint32_t> months;
+};
+
+// Ноль зарезервирован за счетами без даты окончания.
+const vector<Product> catalog{
+    {"Стабильный доход", {6, 12, 18, 24}},
+    {"Накопительный счёт", {0}},
+    {"Детская копилка", {0}},
+    {"Срочный", {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}},
+    {"Долгосрочный", {12, 18, 24, 36}},
+    {"Пенсионный", {6, 12, 24, 36}},
+};
 }
 
-void validateInput(const Deposit& deposit) {
+const vector<string>& bankProducts() {
+    static const vector<string> names = [] {
+        vector<string> result;
+        for (const auto& product : catalog) result.push_back(product.name);
+        return result;
+    }();
+    return names;
+}
+
+const vector<uint32_t>& productTerms(const string& name) {
+    for (const auto& product : catalog)
+        if (name == product.name) return product.months;
+    static const vector<uint32_t> empty;
+    return empty;
+}
+
+string termLabel(uint32_t months) {
+    if (months == 0) return "Бессрочно";
+    if (months == 18) return "1 год 6 месяцев";
+    if (months % 12 == 0) {
+        const auto years = months / 12;
+        return to_string(years) + (years == 1 ? " год" : years < 5 ? " года" : " лет");
+    }
+    auto units = months % 10;
+    const auto last = months % 100;
+    const bool teens = last >= 11 && last <= 14;
+    return to_string(months) + (!teens && units == 1 ? " месяц" :
+        !teens && units >= 2 && units <= 4 ? " месяца" : " месяцев");
+}
+
+void validateInput(const Deposit& deposit, const Deposit* original) {
     // Старые записи остаются читаемыми, даже если ставка выше нового лимита.
     if (deposit.rateBasisPoints < 1 || deposit.rateBasisPoints > 2500)
         throw runtime_error("Введите ставку от 0,01 до 25 % годовых.");
     validate(deposit);
     validateNewLogin(deposit.owner);
-    const auto& products = bankProducts();
-    if (find(products.begin(), products.end(), deposit.product) == products.end())
-        throw runtime_error("Выберите банковский продукт из списка. Произвольные названия недопустимы.");
+    const auto& terms = productTerms(deposit.product);
+    // Разрешаем оставить исходную пару только при правке той же старой записи.
+    const bool unchanged = original && original->account == deposit.account &&
+        original->product == deposit.product && original->months == deposit.months;
+    const bool retired = deposit.product == "Накопительный" || deposit.product == "Детский";
+    if (terms.empty() && !(unchanged && retired))
+        throw runtime_error("Выберите банковский продукт из списка.");
+    if (!unchanged && find(terms.begin(), terms.end(), deposit.months) == terms.end())
+        throw runtime_error("Выберите срок из списка для этого продукта.");
     if (deposit.kopecks == 0)
         throw runtime_error("Сумма вклада должна быть больше нуля и не превышать 10 млрд рублей.");
 }
@@ -74,8 +121,10 @@ void validate(const Deposit& deposit) {
         throw runtime_error("Сумма вклада не должна превышать 10 млрд рублей.");
     if (deposit.rateBasisPoints > 10000)
         throw runtime_error("Введите ставку от 0,01 до 25 % годовых.");
-    if (deposit.months < 1 || deposit.months > 120)
-        throw runtime_error("Введите срок от 1 до 120 месяцев.");
+    const auto& terms = productTerms(deposit.product);
+    const bool openEnded = terms.size() == 1 && terms.front() == 0;
+    if ((deposit.months == 0) != openEnded || deposit.months > 120)
+        throw runtime_error("Срок не соответствует выбранному продукту.");
 }
 
 string encode(const Deposit& deposit) {
@@ -124,5 +173,7 @@ Deposit decode(const string& s) {
 
 uint64_t projectedInterest(const Deposit& deposit) {
     validate(deposit);
-    return (deposit.kopecks * deposit.rateBasisPoints * deposit.months + 60000) / 120000;
+    // Для бессрочных счетов показываем оценку за один месяц при неизменном остатке.
+    const auto period = deposit.months ? deposit.months : 1;
+    return (deposit.kopecks * deposit.rateBasisPoints * period + 60000) / 120000;
 }

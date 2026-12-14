@@ -208,7 +208,7 @@ struct Window {
             ++shown; visibleAccounts.push_back(d.account);
             GtkTreeIter iter;
             gtk_list_store_append(rows, &iter);
-            string amount = money(d.kopecks), rate = money(d.rateBasisPoints) + "%", months = to_string(d.months);
+            string amount = money(d.kopecks), rate = money(d.rateBasisPoints) + "%", months = termLabel(d.months);
             string displayedAccount = showNumbers ? d.account : string("•••• •••• •••• •••• ") + d.account.substr(16);
             gtk_list_store_set(rows, &iter, 0, displayedAccount.c_str(), 1, d.owner.c_str(), 2, d.product.c_str(), 3, d.opened.c_str(), 4, amount.c_str(), 5, rate.c_str(), 6, months.c_str(), -1);
         }
@@ -242,7 +242,7 @@ struct Window {
             if (action == 4) { saveRecovery(); return; }
             if (action == 7) { changePassword(); return; }
             if (action == 5) { if (requestBrowseOptions(GTK_WINDOW(window), browseOptions)) refresh(); return; }
-            if (action == 6) { Deposit d = selected(); notify(GTK_WINDOW(window), "Расчётный доход: " + money(projectedInterest(d)) + " ₽"); return; }
+            if (action == 6) { Deposit d = selected(); notify(GTK_WINDOW(window), d.months ? "Доход за срок: " + money(projectedInterest(d)) + " ₽" : "Оценка за месяц: " + money(projectedInterest(d)) + " ₽\nПри неизменной сумме и ставке за 1/12 года."); return; }
             if (action == 8) {
                 BrowseOptions selection; selection.minimumEnabled = true;
                 if (requestBrowseOptions(GTK_WINDOW(window), selection) && confirm(GTK_WINDOW(window), "Сохранить выборку? Предыдущая выборка будет заменена.")) {
@@ -256,7 +256,7 @@ struct Window {
             if (action == 11) { client->verify(); notify(GTK_WINDOW(window), "Целостность базы подтверждена."); return; }
             if (action == 12) { search(); return; }
             if (action == 13) { showMaturities(GTK_WINDOW(window), client->list()); return; }
-            if (viewingExport) throw runtime_error("Для изменения выберите «Все вклады».");
+            if (viewingExport) throw runtime_error("Для изменения выберите «Вклады и счета».");
             if (admin) throw runtime_error("Изменение вкладов доступно в личном кабинете владельца.");
             if (action == 1) {
                 Deposit d;
@@ -264,7 +264,7 @@ struct Window {
             } else if (action == 2) {
                 Deposit d = selected();
                 requestDeposit(GTK_WINDOW(window), d, {}, true, [&](const Deposit& value) {
-                    string preview = "Сохранить изменения вклада?\n\nСумма: " + money(d.kopecks) + " → " + money(value.kopecks) + " ₽\nСтавка: " + money(d.rateBasisPoints) + " → " + money(value.rateBasisPoints) + "%\nСрок: " + to_string(d.months) + " → " + to_string(value.months) + " мес.\nПродукт: " + d.product + " → " + value.product + "\nДата: " + d.opened + " → " + value.opened + "\nВкладчик: " + d.owner + " → " + value.owner;
+                    string preview = "Сохранить изменения вклада?\n\nСумма: " + money(d.kopecks) + " → " + money(value.kopecks) + " ₽\nСтавка: " + money(d.rateBasisPoints) + " → " + money(value.rateBasisPoints) + "%\nСрок: " + termLabel(d.months) + " → " + termLabel(value.months) + "\nПродукт: " + d.product + " → " + value.product + "\nДата: " + d.opened + " → " + value.opened + "\nВкладчик: " + d.owner + " → " + value.owner;
                     if (!confirm(GTK_WINDOW(window), preview) || !confirmIdentity(*client, GTK_WINDOW(window))) throw runtime_error("Изменение отменено. Введённые данные сохранены в форме.");
                     client->update(value);
                 });
@@ -473,7 +473,7 @@ int main(int argc, char** argv) {
         addButton("Обновить список", 0);
         gtk_box_pack_start(GTK_BOX(buttons), textLabel("ПРЕДСТАВЛЕНИЕ", "muted"), false, false, 0);
         addButton("Сортировка и фильтр", 5); addButton("Рассчитать доход", 6);
-        addButton("Сформировать выборку", 8); addButton("Открыть выборку", 9); addButton("Все вклады", 10);
+        addButton("Сформировать выборку", 8); addButton("Открыть выборку", 9); addButton("Вклады и счета", 10);
         addButton("Сроки вкладов", 13);
         addButton("Показать номера", 14); addButton("История операций", 15); addButton("Выписка в PDF", 21);
         gtk_box_pack_start(GTK_BOX(buttons), textLabel("БЕЗОПАСНОСТЬ", "muted"), false, false, 0);
@@ -488,12 +488,12 @@ int main(int argc, char** argv) {
         GtkWidget* content = verticalBox(16); gtk_widget_set_margin_end(content, 24); gtk_widget_set_margin_bottom(content, 24);
         gtk_box_pack_start(GTK_BOX(body), content, true, true, 0);
         GtkWidget* overview = verticalBox(9); gtk_style_context_add_class(gtk_widget_get_style_context(overview), "portfolio-card");
-        gtk_box_pack_start(GTK_BOX(overview), textLabel("Банковские вклады", "title"), false, false, 0);
+        gtk_box_pack_start(GTK_BOX(overview), textLabel("Вклады и счета", "title"), false, false, 0);
         state.count = textLabel("", "muted"); gtk_box_pack_start(GTK_BOX(overview), state.count, false, false, 0);
         gtk_box_pack_start(GTK_BOX(content), overview, false, false, 0);
         state.rows = gtk_list_store_new(7, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING);
         state.table = gtk_tree_view_new_with_model(GTK_TREE_MODEL(state.rows));
-        const char* titles[] = {"Номер вклада", "Вкладчик", "Продукт", "Открыт", "Сумма, ₽", "Ставка", "Срок, мес."};
+        const char* titles[] = {"Номер", "Вкладчик", "Продукт", "Открыт", "Сумма, ₽", "Ставка", "Срок"};
         for (int i = 0; i < 7; ++i) gtk_tree_view_append_column(GTK_TREE_VIEW(state.table), gtk_tree_view_column_new_with_attributes(titles[i], gtk_cell_renderer_text_new(), "text", i, nullptr));
         GtkWidget* scroll = gtk_scrolled_window_new(nullptr, nullptr); gtk_container_add(GTK_CONTAINER(scroll), state.table);
         gtk_style_context_add_class(gtk_widget_get_style_context(scroll), "deposit-list");
