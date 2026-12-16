@@ -11,7 +11,7 @@
 
 using namespace std;
 
-// Хранилище серверного процесса. Ключ остаётся у сервера.
+// Операции с учётными записями и файлами текущего профиля.
 class ServiceStore {
     filesystem::path root;
     Key key;
@@ -68,6 +68,11 @@ public:
     void rotateKey(const string& login, const string& password);
     string statement(const string& login, const string& password, bool admin, const string& account);
     void setupAdmin(const string& login, const string& password);
+#ifdef BANKVAULT_OFFLINE
+    static bool databasePending(const filesystem::path& folder);
+    bool needsDatabase(const string& login) const;
+    void createDatabase(const string& login, const string& password);
+#endif
     void registerClient(const string& login, const string& password);
     bool authenticate(const string& login, const string& password) const;
     bool authenticateAdmin(const string& login, const string& password) const;

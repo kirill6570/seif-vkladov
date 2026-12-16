@@ -1,4 +1,4 @@
-#include "ServiceClient.h"
+#include "DesktopSession.h"
 #include "DepositDialog.h"
 #include "GuiSupport.h"
 #include "BrowseOperations.h"
@@ -25,8 +25,39 @@ struct Window {
     GtkWidget* window = nullptr;
     GtkWidget* table = nullptr;
     GtkWidget* count = nullptr;
+#ifdef BANKVAULT_OFFLINE
+    GtkWidget* createButton = nullptr;
+    vector<GtkWidget*> recordButtons;
+
+    void setupDatabaseControls(GtkBox* buttons) {
+        if (admin) return;
+        createButton = gtk_button_new_with_label("Создать базу");
+        gtk_style_context_add_class(gtk_widget_get_style_context(createButton), "create-db");
+        gtk_box_pack_start(buttons, createButton, false, false, 0);
+        g_signal_connect(createButton, "clicked", G_CALLBACK(+[](GtkButton*, gpointer data) {
+            static_cast<Window*>(data)->action(23);
+        }), this);
+    }
+
+    bool waitingForDatabase() {
+        if (admin) return false;
+        const bool pending = client->needsDatabase();
+        if (createButton) {
+            gtk_widget_set_sensitive(createButton, pending);
+            gtk_widget_set_tooltip_text(createButton, pending ? "Создать пустую базу вкладов" :
+                                        "База уже создана. Ваши записи сохранятся.");
+        }
+        for (auto* button : recordButtons) gtk_widget_set_sensitive(button, !pending);
+        if (!pending) return false;
+        gtk_list_store_clear(rows);
+        deposits.clear();
+        visibleAccounts.clear();
+        if (count) gtk_label_set_text(GTK_LABEL(count), "Нажмите «Создать базу», чтобы начать работу.");
+        return true;
+    }
+#endif
     GtkListStore* rows = nullptr;
-    unique_ptr<ServiceClient> client;
+    unique_ptr<DesktopSession> client;
     bool admin = false;
     vector<Deposit> deposits;
     BrowseOptions browseOptions;
@@ -193,6 +224,9 @@ struct Window {
     }
 
     void refresh() {
+#ifdef BANKVAULT_OFFLINE
+        if (waitingForDatabase()) return;
+#endif
         deposits = viewingExport ? client->selected() : client->list();
         if (browseOptions.order != BrowseOrder::Original) {
             bool descending = browseOptions.order == BrowseOrder::Descending;
@@ -212,6 +246,12 @@ struct Window {
             string displayedAccount = showNumbers ? d.account : string("•••• •••• •••• •••• ") + d.account.substr(16);
             gtk_list_store_set(rows, &iter, 0, displayedAccount.c_str(), 1, d.owner.c_str(), 2, d.product.c_str(), 3, d.opened.c_str(), 4, amount.c_str(), 5, rate.c_str(), 6, months.c_str(), -1);
         }
+        if (count && shown == 0) {
+            const bool filtered = viewingExport || browseOptions.minimumEnabled;
+            gtk_label_set_text(GTK_LABEL(count), filtered ?
+                "По заданному условию вклады не найдены" : "База пуста");
+            return;
+        }
         if (count) gtk_label_set_text(GTK_LABEL(count), ((viewingExport ? "Выборка • " : "Портфель • ") + string("показано записей: ") + to_string(shown)).c_str());
     }
     Deposit selected() {
@@ -228,13 +268,21 @@ struct Window {
         if (exiting || locking) return;
         lastActivity = chrono::steady_clock::now();
         try {
+#ifdef BANKVAULT_OFFLINE
+            if (action == 23) {
+                client->createDatabase();
+                refresh();
+                notify(GTK_WINDOW(window), "База создана");
+                return;
+            }
+#endif
             if (action == 14) { client->revealNumbers(!showNumbers); showNumbers = !showNumbers; if (revealButton) gtk_button_set_label(GTK_BUTTON(revealButton), showNumbers ? "Скрыть номера" : "Показать номера"); refresh(); return; }
             if (action == 15) { showSecurityText(GTK_WINDOW(window), "История операций по вкладам", client->history()); return; }
             if (action == 16) { showSecurityText(GTK_WINDOW(window), "Журнал безопасности", client->journal()); return; }
             if (action == 17) { configureMfa(); return; }
             if (action == 18 || action == 19) { backup(action == 19); return; }
             if (action == 20) {
-                if (confirm(GTK_WINDOW(window), "Сменить ключ шифрования? Сервер перешифрует все вклады и выборки. После завершения потребуется повторный вход.") && confirmIdentity(*client, GTK_WINDOW(window))) { client->rotateKey(); notify(GTK_WINDOW(window), "Ключ изменён, целостность данных проверена."); lockSession(); } return;
+                if (confirm(GTK_WINDOW(window), "Сменить ключ шифрования? Программа перешифрует все вклады и выборки. После завершения потребуется повторный вход.") && confirmIdentity(*client, GTK_WINDOW(window))) { client->rotateKey(); notify(GTK_WINDOW(window), "Ключ изменён, целостность данных проверена."); lockSession(); } return;
             }
             if (action == 21) { statementPdf(); return; }
             if (action == 22) { lockSession(); return; }
@@ -247,7 +295,8 @@ struct Window {
                 BrowseOptions selection; selection.minimumEnabled = true;
                 if (requestBrowseOptions(GTK_WINDOW(window), selection) && confirm(GTK_WINDOW(window), "Сохранить выборку? Предыдущая выборка будет заменена.")) {
                     size_t n = client->exportMinimum(selection.minimumEnabled ? selection.minimumKopecks : 0);
-                    notify(GTK_WINDOW(window), "Выборка сохранена. Записей: " + to_string(n));
+                    notify(GTK_WINDOW(window), n == 0 ? "По заданному условию вклады не найдены" :
+                           "Во второй файл сохранено записей: " + to_string(n));
                 }
                 return;
             }
@@ -281,10 +330,10 @@ struct Window {
     }
 };
 
-unique_ptr<ServiceClient> login(const filesystem::path& socketPath, bool& isAdmin) {
-    ServiceClient probe(socketPath, "", "");
+unique_ptr<DesktopSession> login(DesktopSource storage, bool& isAdmin) {
+    DesktopSession probe(storage, "", "");
     bool setup = !probe.hasAdmin();
-    GtkWidget* dialog = gtk_dialog_new_with_buttons("Сейф вкладов — вход", nullptr, GTK_DIALOG_MODAL, "Отмена", GTK_RESPONSE_CANCEL, setup ? "Создать администратора" : "Войти", GTK_RESPONSE_ACCEPT, nullptr);
+    GtkWidget* dialog = gtk_dialog_new_with_buttons("Сейф вкладов (BankVault) — вход", nullptr, GTK_DIALOG_MODAL, "Отмена", GTK_RESPONSE_CANCEL, setup ? "Создать администратора" : "Войти", GTK_RESPONSE_ACCEPT, nullptr);
     gtk_window_set_default_size(GTK_WINDOW(dialog), 540, 430);
     GtkWidget* box = gtk_dialog_get_content_area(GTK_DIALOG(dialog)); setMargins(box, 24); gtk_box_set_spacing(GTK_BOX(box), 12);
     gtk_style_context_add_class(gtk_widget_get_style_context(box), "dialog-card");
@@ -387,7 +436,7 @@ unique_ptr<ServiceClient> login(const filesystem::path& socketPath, bool& isAdmi
         gtk_widget_grab_focus(name);
     };
     refreshRole();
-    unique_ptr<ServiceClient> result;
+    unique_ptr<DesktopSession> result;
     while (true) {
         int response = gtk_dialog_run(GTK_DIALOG(dialog));
         if (response == 103) { setMode(false, false); continue; }
@@ -409,7 +458,7 @@ unique_ptr<ServiceClient> login(const filesystem::path& socketPath, bool& isAdmi
                 string token(32, '\0'); file.read(token.data(), token.size());
                 SecretGuard tokenGuard(token);
                 if (!file || file.peek() != EOF) throw runtime_error("Некорректный файл ключа.");
-                ServiceClient recovery(socketPath, username, password, gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(role)));
+                DesktopSession recovery(storage, username, password, gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(role)));
                 recovery.restorePassword(token); OPENSSL_cleanse(token.data(), token.size());
                 notify(GTK_WINDOW(dialog), "Пароль изменён. Теперь можно войти.");
                 setMode(false, false);
@@ -421,7 +470,7 @@ unique_ptr<ServiceClient> login(const filesystem::path& socketPath, bool& isAdmi
             }
             if ((setup || registering) && password != gtk_entry_get_text(GTK_ENTRY(repeat))) throw runtime_error("Пароли не совпадают.");
             isAdmin = setup || (!registering && gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(role)));
-            auto next = make_unique<ServiceClient>(socketPath, username, password, isAdmin);
+            auto next = make_unique<DesktopSession>(storage, username, password, isAdmin);
             if (setup) next->setupAdmin(); else if (registering) next->registerClient();
             authenticateWithCode(*next, GTK_WINDOW(dialog)); result = move(next); break;
         } catch (const exception& e) { notify(GTK_WINDOW(dialog), e.what(), true); }
@@ -432,16 +481,26 @@ unique_ptr<ServiceClient> login(const filesystem::path& socketPath, bool& isAdmi
 }
 
 int main(int argc, char** argv) {
+#ifdef BANKVAULT_OFFLINE
+    if (argc > 2 || (argc == 2 && string(argv[1]) != "--demo")) return 1;
+#else
     if (argc != 2) return 1;
+#endif
     if (!gtk_init_check(nullptr, nullptr)) return 1;
     installAppearance();
     gtk_window_set_default_icon_from_file("assets/bankvault.svg", nullptr);
     try {
+#ifdef BANKVAULT_OFFLINE
+        LocalVault vault(LocalVault::profile(argc == 2));
+        DesktopSource storage = vault.store();
+#else
+        const filesystem::path storage = argv[1];
+#endif
         Window state;
-        state.client = login(argv[1], state.admin);
+        state.client = login(storage, state.admin);
         if (!state.client) return 0;
         state.window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-        gtk_window_set_title(GTK_WINDOW(state.window), "Сейф вкладов — управление вкладами");
+        gtk_window_set_title(GTK_WINDOW(state.window), "Сейф вкладов (BankVault) — управление вкладами");
         gtk_window_set_default_size(GTK_WINDOW(state.window), 1360, 900);
         gtk_window_set_position(GTK_WINDOW(state.window), GTK_WIN_POS_CENTER);
         g_signal_connect(state.window, "destroy", G_CALLBACK(+[](GtkWidget*, gpointer) { gtk_main_quit(); }), nullptr);
@@ -466,8 +525,15 @@ int main(int argc, char** argv) {
             }), &state);
             gtk_box_pack_start(GTK_BOX(buttons), button, false, false, 0);
             if (action == 14) state.revealButton = button;
+#ifdef BANKVAULT_OFFLINE
+            if (action != 0 && action != 4 && action != 7 && action != 17 && action != 22)
+                state.recordButtons.push_back(button);
+#endif
         };
         gtk_box_pack_start(GTK_BOX(buttons), textLabel("УПРАВЛЕНИЕ", "muted"), false, false, 0);
+#ifdef BANKVAULT_OFFLINE
+        state.setupDatabaseControls(GTK_BOX(buttons));
+#endif
         if (!state.admin) { addButton("Добавить вклад", 1); addButton("Изменить вклад", 2); addButton("Удалить вклад", 3); }
         addButton("Найти вклад", 12);
         addButton("Обновить список", 0);

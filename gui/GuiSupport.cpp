@@ -186,6 +186,9 @@ void installAppearance() {
         .sidebar button { background: #48338a; color: #fff; border-color: #6753a9; }
         .sidebar button:hover { background: #6045ad; }
         .sidebar button:disabled { color: #c1b4db; background: #403174; }
+        .sidebar button:disabled label { color: #c1b4db; font-weight: normal; }
+        .sidebar button.create-db:not(:disabled) { background: #7257cb; border-color: #b9a6ff; }
+        .sidebar button.create-db:not(:disabled) label { color: white; }
         button.suggested-action { background: #5636ba; border-color: #5636ba; color: white; font-weight: bold; }
         button.suggested-action:hover { background: #452796; }
         button.destructive-action { background: #a22e60; border-color: #a22e60; color: white; }

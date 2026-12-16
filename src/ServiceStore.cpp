@@ -133,6 +133,46 @@ fs::path ServiceStore::accountPath(const string& login) const {
     return root / name;
 }
 
+#ifdef BANKVAULT_OFFLINE
+bool ServiceStore::databasePending(const fs::path& folder) {
+    const auto marker = folder / "database.pending";
+    const bool pending = fs::exists(marker);
+    const bool created = fs::exists(folder / "deposits.bin");
+    if (!pending && !created)
+        throw runtime_error("Файл вкладов не найден. Восстановите профиль из резервной копии.");
+    if (pending && (created || fs::exists(folder / "selected.bin") ||
+                    security::read(marker, 8) != "1"))
+        throw runtime_error("Состояние базы не удалось проверить. Обратитесь к администратору.");
+    return pending;
+}
+
+bool ServiceStore::needsDatabase(const string& login) const {
+    return databasePending(accountPath(login));
+}
+
+void ServiceStore::createDatabase(const string& login, const string& password) {
+    requireClient(login, password);
+    const auto folder = accountPath(login);
+    if (!databasePending(folder))
+        throw runtime_error("База уже существует. Перезапись запрещена.");
+    BankStore(folder / "deposits.bin", key).create();
+    if (!fs::remove(folder / "database.pending"))
+        throw runtime_error("Не удалось завершить создание базы.");
+    event(login, false, "Создание базы");
+}
+#endif
+
+namespace {
+bool hasDepositFile(const fs::path& folder) {
+    if (!fs::is_directory(folder) || !fs::exists(folder / "account.bin")) return false;
+#ifdef BANKVAULT_OFFLINE
+    return !ServiceStore::databasePending(folder);
+#else
+    return true;
+#endif
+}
+}
+
 void ServiceStore::registerClient(const string& login, const string& password) {
     validateNewLogin(login);
     validateNewPassword(password);
@@ -141,7 +181,12 @@ void ServiceStore::registerClient(const string& login, const string& password) {
     fs::permissions(folder, fs::perms::owner_all, fs::perm_options::replace);
     try {
         Auth(folder / "account.bin").setup(login, password);
+#ifdef BANKVAULT_OFFLINE
+        // Только новая учётная запись может ожидать создания базы.
+        security::write(folder / "database.pending", "1");
+#else
         BankStore(folder / "deposits.bin", key).create();
+#endif
         event(login, false, "Регистрация");
     } catch (...) {
         fs::remove_all(folder);
@@ -174,7 +219,7 @@ void ServiceStore::addDeposit(const string& login, const string& password, const
     requireClient(login, password);
     validateInput(deposit);
     for (const auto& entry : fs::directory_iterator(root)) {
-        if (!entry.is_directory() || !fs::exists(entry.path() / "account.bin")) continue;
+        if (!hasDepositFile(entry.path())) continue;
         Deposit existing;
         if (BankStore(entry.path() / "deposits.bin", key).find(deposit.account, existing))
             throw runtime_error("Такой номер вклада уже существует.");
@@ -211,7 +256,7 @@ vector<Deposit> ServiceStore::allDeposits(const string& login, const string& pas
     requireAdmin(login, password);
     vector<Deposit> deposits;
     for (const auto& entry : fs::directory_iterator(root)) {
-        if (entry.is_directory() && fs::exists(entry.path() / "account.bin")) {
+        if (hasDepositFile(entry.path())) {
             BankStore(entry.path() / "deposits.bin", key).each([&](const Deposit& d) { deposits.push_back(d); });
         }
     }
@@ -242,6 +287,9 @@ size_t ServiceStore::exportMinimum(const string& login, const string& password, 
 vector<Deposit> ServiceStore::selectedDeposits(const string& login, const string& password, bool admin) const {
     if (admin) requireAdmin(login, password); else requireClient(login, password);
     fs::path file = admin ? root / "admin-selected.bin" : accountPath(login) / "selected.bin";
+#ifdef BANKVAULT_OFFLINE
+    if (!fs::exists(file)) throw runtime_error("Выборка ещё не создана. Нажмите «Сформировать выборку».");
+#endif
     vector<Deposit> result;
     BankStore(file, key).each([&](const Deposit& d) { result.push_back(d); });
     return result;
@@ -260,7 +308,7 @@ bool ServiceStore::find(const string& login, const string& password, const strin
     }
     requireAdmin(login, password);
     for (const auto& entry : fs::directory_iterator(root)) {
-        if (entry.is_directory() && fs::exists(entry.path() / "account.bin") &&
+        if (hasDepositFile(entry.path()) &&
             BankStore(entry.path() / "deposits.bin", key).find(account, result)) return true;
     }
     return false;

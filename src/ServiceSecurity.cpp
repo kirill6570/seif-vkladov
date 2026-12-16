@@ -23,6 +23,9 @@ bool safeFile(const fs::path& path) {
     if (parts.size() > 2 || parts.empty()) return false;
     if (parts.size() == 2 && (parts[0].empty() || parts[0].size() > 240 || parts[0].find_first_not_of("0123456789abcdef") != string::npos)) return false;
     string n = parts.back();
+#ifdef BANKVAULT_OFFLINE
+    if (n == "database.pending") return parts.size() == 2;
+#endif
     return n == "account.bin" || n == "administrator.bin" || n == "deposits.bin" || n == "selected.bin" || n == "admin-selected.bin" || n == "recovery.hash" || n == "admin.mfa" || n == "client.mfa" || n == "account.bin.history" || n == "administrator.bin.history";
 }
 void copyTree(const fs::path& source, const fs::path& target) {
@@ -125,7 +128,17 @@ void ServiceStore::validateTree(const fs::path& path, const Key& dataKey) const 
         if (entry.path().filename() == "account.bin" || entry.path().filename() == "administrator.bin") {
             string bytes = security::read(entry.path(), 1024); istringstream input(bytes); string magic, name;
             if (!getline(input, magic) || !getline(input, name) || (magic != "BAUTH1" && magic != "BAUTH2") || name.empty() || name.size() > 120) throw runtime_error("Повреждена учётная запись в копии.");
-            if (entry.path().filename() == "account.bin" && (entry.path().parent_path().filename() != security::hex(name) || !fs::exists(entry.path().parent_path() / "deposits.bin"))) throw runtime_error("Учётная запись не соответствует каталогу вкладов.");
+            if (entry.path().filename() == "account.bin") {
+                const auto folder = entry.path().parent_path();
+                if (folder.filename() != security::hex(name))
+                    throw runtime_error("Учётная запись не соответствует каталогу вкладов.");
+#ifdef BANKVAULT_OFFLINE
+                databasePending(folder);
+#else
+                if (!fs::exists(folder / "deposits.bin"))
+                    throw runtime_error("Учётная запись не соответствует каталогу вкладов.");
+#endif
+            }
         }
         if (entry.path().extension() == ".mfa") { auto fields = unpack(unseal(security::read(entry.path()), dataKey)); if (fields.size() != 2 || fields[0].size() != 20) throw runtime_error("Повреждены настройки второго фактора."); }
     }

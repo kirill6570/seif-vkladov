@@ -34,7 +34,7 @@ optional<string> askSecret(GtkWindow* parent, const string& title, const string&
     }
     gtk_entry_set_text(GTK_ENTRY(first), ""); if (second) gtk_entry_set_text(GTK_ENTRY(second), ""); gtk_widget_destroy(dialog); return result;
 }
-void authenticateWithCode(ServiceClient& client, GtkWindow* parent) {
+void authenticateWithCode(DesktopSession& client, GtkWindow* parent) {
     try { client.authenticate(); return; } catch (const exception& e) { if (string(e.what()).find("MFA_REQUIRED:") != 0) throw; }
     for (;;) {
         auto code = askSecret(parent, "Подтверждение входа", "Откройте приложение с кодами подтверждения на телефоне и введите шесть цифр.", false, true);
@@ -43,7 +43,7 @@ void authenticateWithCode(ServiceClient& client, GtkWindow* parent) {
         try { client.authenticate(*code); return; } catch (const exception& e) { if (string(e.what()).find("MFA_REQUIRED:") != 0) throw; notify(parent, "Неверный или уже использованный код. Дождитесь нового кода.", true); }
     }
 }
-bool confirmIdentity(ServiceClient& client, GtkWindow* parent) {
+bool confirmIdentity(DesktopSession& client, GtkWindow* parent) {
     auto secret = askSecret(parent, "Подтверждение действия", "Введите текущий пароль для подтверждения действия.");
     if (!secret) return false;
     SecretGuard guard(*secret); client.confirmPassword(*secret); return true;
