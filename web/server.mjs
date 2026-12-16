@@ -213,6 +213,8 @@ function limit(req, auth) {
   return ++value.count <= (auth ? 15 : 150);
 }
 const staticFiles = new Map([
+  ["/download", ["download.html", "text/html; charset=utf-8"]],
+  ["/download.css", ["download.css", "text/css; charset=utf-8"]],
   ["/", ["index.html", "text/html; charset=utf-8"]],
   ["/app.js", ["app.js", "text/javascript; charset=utf-8"]],
   ["/style.css", ["style.css", "text/css; charset=utf-8"]],
