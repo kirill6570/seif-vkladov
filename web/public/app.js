@@ -423,8 +423,8 @@ async function editDeposit(d) {
       };
       if (!Number.isSafeInteger(deposit.kopecks) || deposit.kopecks < 1 || deposit.kopecks > 1e12)
         throw new Error("Введите сумму от 0,01 до 10 млрд рублей.");
-      if (deposit.rateBasisPoints < 1 || deposit.rateBasisPoints > 2500)
-        throw new Error("Введите ставку от 0,01 до 25 % годовых.");
+      if (deposit.rateBasisPoints < 1 || deposit.rateBasisPoints > 4000)
+        throw new Error("Введите ставку от 0,01 до 40 % годовых.");
 
       submit.disabled = true;
       const result = await api("deposits/save", { deposit, edit: !!d });

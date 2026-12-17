@@ -201,8 +201,8 @@ bool requestDeposit(GtkWindow* parent, Deposit& deposit,
             replace(result.opened.begin(), result.opened.end(), '.', '-');
             result.kopecks = readDecimal(entries[4], "Сумма");
             uint64_t rate = readDecimal(entries[5], "Ставка");
-            if (rate == 0 || rate > 2500)
-                throw runtime_error("Введите ставку от 0,01 до 25 % годовых.");
+            if (rate == 0 || rate > 4000)
+                throw runtime_error("Введите ставку от 0,01 до 40 % годовых.");
             result.rateBasisPoints = static_cast<uint32_t>(rate);
             validateInput(result, editing ? &deposit : nullptr);
             // При ошибке сохранения форма остаётся открытой вместе с введёнными данными.

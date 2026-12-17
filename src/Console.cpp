@@ -68,7 +68,7 @@ Deposit inputDeposit(const string& account) {
         deposit.product = products[number("Номер банковского продукта: ", 1, products.size()) - 1];
         deposit.opened = ask("Дата открытия ГГГГ-ММ-ДД: ");
         deposit.kopecks = number("Сумма в копейках: ", 1, 1000000000000ULL);
-        deposit.rateBasisPoints = number("Ставка в базисных пунктах (1000 = 10%): ", 1, 2500);
+        deposit.rateBasisPoints = number("Ставка в базисных пунктах (1000 = 10%): ", 1, 4000);
         const auto& terms = productTerms(deposit.product);
         if (terms.front() == 0) cout << "Бессрочно\n";
         else {

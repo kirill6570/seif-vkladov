@@ -72,13 +72,13 @@ gboolean step(gpointer data) {
         } else if (driver.stage == 2) {
             if (driver.errors != 2) throw runtime_error("Нулевая сумма принята.");
             gtk_entry_set_text(GTK_ENTRY(entries[3]), "1000");
-            gtk_entry_set_text(GTK_ENTRY(entries[4]), "200");
+            gtk_entry_set_text(GTK_ENTRY(entries[4]), "40.01");
         } else if (driver.stage == 3) {
             if (driver.errors != 3) throw runtime_error("Завышенная ставка принята.");
             gtk_entry_set_text(GTK_ENTRY(entries[4]), "0(*8?:№%?*??:");
         } else {
             if (driver.errors != 4) throw runtime_error("Приняты недопустимые символы.");
-            gtk_entry_set_text(GTK_ENTRY(entries[4]), "10");
+            gtk_entry_set_text(GTK_ENTRY(entries[4]), "40");
             gtk_combo_box_set_active_id(GTK_COMBO_BOX(driver.combo), "Детская копилка");
             captureWidget(form, "/tmp/seif-validation-form.png");
         }
@@ -95,7 +95,7 @@ int main() {
     Driver driver; Deposit deposit; int saves = 0;
     g_timeout_add(150, step, &driver);
     bool accepted = requestDeposit(nullptr, deposit, {}, false, [&](const Deposit&) { ++saves; });
-    if (!accepted || !driver.error.empty() || !driver.readOnly || saves != 1 || deposit.product != "Детская копилка" || deposit.months != 0) {
+    if (!accepted || !driver.error.empty() || !driver.readOnly || saves != 1 || deposit.product != "Детская копилка" || deposit.months != 0 || deposit.rateBasisPoints != 4000) {
         cerr << "Проверка формы не пройдена: " << driver.error << '\n'; return 1;
     }
     cout << "ФИО и нулевая сумма отклонены; список продуктов и сохранение исправленной формы работают.\n";

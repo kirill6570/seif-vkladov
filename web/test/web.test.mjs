@@ -134,7 +134,7 @@ test("Браузерный клиент: доступ, валидация, оп�
     const created = await a.call("deposits/save", {deposit});
     assert.equal(created.status, 200, created.error);
     assert.match(created.account, /^[1-9]\d{19}$/);
-    const second = await a.call("deposits/save", {deposit: {...deposit, rateBasisPoints:2500}});
+    const second = await a.call("deposits/save", {deposit: {...deposit, rateBasisPoints:4000}});
     assert.equal(second.status, 200);
     assert.notEqual(second.account, created.account);
     assert.equal((await a.call("deposits/delete", {account:second.account})).status,200);
@@ -175,7 +175,7 @@ test("Браузерный клиент: доступ, валидация, оп�
     const junk = "0(*8?:№%?*??:";
     for (const patch of [
       ...Object.keys(deposit).map(key => ({[key]:junk})),
-      {rateBasisPoints:0}, {rateBasisPoints:2501}, {rateBasisPoints:20000},
+      {rateBasisPoints:0}, {rateBasisPoints:4001}, {rateBasisPoints:20000},
       {months:1.1}, {kopecks:"100"}, {account:[deposit.account]},
       {product: "3212крутой"}, {product: "12345"}, {product: "Произвольное название"},
       {product: " Накопительный"}, {product: ""}, {owner: "123 456 789"},

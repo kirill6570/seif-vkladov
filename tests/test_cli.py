@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as folder:
         '10000000', '20000', '1000', '12', 'да', '2', '0'
     ])
     assert 'Неверный логин или пароль' in first
-    assert 'Введите целое число от 1 до 2500' in first
+    assert 'Введите целое число от 1 до 4000' in first
     assert 'Вклад добавлен.' in first
     numbers = re.findall(r'(\d{20}) \| ' + re.escape(login), first)
     assert len(numbers) == 1

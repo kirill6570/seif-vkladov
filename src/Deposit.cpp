@@ -71,8 +71,8 @@ string termLabel(uint32_t months) {
 
 void validateInput(const Deposit& deposit, const Deposit* original) {
     // Старые записи остаются читаемыми, даже если ставка выше нового лимита.
-    if (deposit.rateBasisPoints < 1 || deposit.rateBasisPoints > 2500)
-        throw runtime_error("Введите ставку от 0,01 до 25 % годовых.");
+    if (deposit.rateBasisPoints < 1 || deposit.rateBasisPoints > 4000)
+        throw runtime_error("Введите ставку от 0,01 до 40 % годовых.");
     validate(deposit);
     validateNewLogin(deposit.owner);
     const auto& terms = productTerms(deposit.product);
@@ -120,7 +120,7 @@ void validate(const Deposit& deposit) {
     if (deposit.kopecks > 1000000000000ULL)
         throw runtime_error("Сумма вклада не должна превышать 10 млрд рублей.");
     if (deposit.rateBasisPoints > 10000)
-        throw runtime_error("Введите ставку от 0,01 до 25 % годовых.");
+        throw runtime_error("Введите ставку от 0,01 до 40 % годовых.");
     const auto& terms = productTerms(deposit.product);
     const bool openEnded = terms.size() == 1 && terms.front() == 0;
     if ((deposit.months == 0) != openEnded || deposit.months > 120)

@@ -70,6 +70,13 @@ int main() {
             rejected([&]{ client.add(first); });
             rejected([&]{ client.createDatabase(); });
             check(client.list().at(0).account == number, "Повторное создание заменило данные.");
+            auto boundary = first; boundary.rateBasisPoints = 4000;
+            client.update(boundary);
+            check(client.list().at(0).rateBasisPoints == 4000, "Ставка 40% не сохранена.");
+            auto aboveBoundary = first; aboveBoundary.rateBasisPoints = 4001;
+            rejected([&]{ client.update(aboveBoundary); });
+            check(client.list().at(0).rateBasisPoints == 4000, "Отклонённая ставка изменила запись.");
+            client.update(first);
             auto wrong = first; wrong.rateBasisPoints = 20000;
             rejected([&]{ client.update(wrong); });
             wrong = first; wrong.owner = "0(*8?:№%?*??:";
