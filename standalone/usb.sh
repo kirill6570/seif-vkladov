@@ -5,7 +5,7 @@ umask 077
 cd -- "$(dirname -- "$0")/.."
 bin=$1
 if [[ $(uname -sm) != 'Linux x86_64' ]]; then
-    echo 'Для этой сборки нужен Linux x86-64. Сайт доступен через файл 01.' >&2
+    echo 'Для этой сборки нужен Linux x86-64 с графическим рабочим столом.' >&2
     exit 1
 fi
 if [[ ! -f "$bin/bankvault_offline" ]]; then
