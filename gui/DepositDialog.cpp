@@ -124,7 +124,7 @@ bool requestDeposit(GtkWindow* parent, Deposit& deposit,
     gtk_grid_set_column_spacing(GTK_GRID(grid), 20);
     const array<const char*, 7> names = {"Номер", "Фамилия, имя, отчество вкладчика",
         "Банковский продукт", "Дата открытия (ГГГГ.ММ.ДД)", "Сумма, ₽",
-        "Ставка в год, % (0,01–25)", "Срок"};
+        "Ставка в год, % (0,01–40)", "Срок"};
     array<GtkWidget*, 7> entries{};
     for (size_t i = 0; i < entries.size(); ++i) {
         GtkWidget* field = nullptr;
