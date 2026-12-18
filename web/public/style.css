@@ -163,35 +163,54 @@ main {
   color: var(--muted);
   max-width: 480px;
 }
-.security-note {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-  margin: 36px 0;
-}
-.security-note p {
-  font-size: 0.92rem;
+.desktop-download {
+  max-width: 470px;
+  margin-top: 28px;
+  font-size: 0.94rem;
   color: var(--muted);
+}
+.download-link {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 12px 20px;
+  border: 1px solid #9382c3;
+  border-radius: 10px;
+  background: #30283f;
+  color: #f4f0ff;
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.download-link::before {
+  content: "";
+  width: 20px;
+  height: 20px;
+  background: url("/download.svg") center / contain no-repeat;
+}
+.download-link:hover {
+  background: #42365c;
+}
+.desktop-download p {
+  margin: 10px 0 0;
+}
+.desktop-download summary,
+.desktop-download details a {
+  color: var(--accent);
+  cursor: pointer;
+}
+.desktop-download summary {
+  width: fit-content;
+  padding: 10px 0;
+}
+.desktop-download ol {
+  padding-left: 22px;
   margin: 0;
 }
-.security-note strong {
-  color: #f4f0ff;
-}
-.shield {
-  display: flex;
-  width: 40px;
-  height: 48px;
-  border: 1px solid #74628e;
-  align-items: center;
-  justify-content: center;
-  border-radius: 15px;
-  color: var(--accent);
-  flex-shrink: 0;
-}
-.introduction .footnote {
-  font-size: 0.85rem;
-  color: #a99fbd;
-  max-width: 420px;
+.desktop-download li + li {
+  margin-top: 6px;
 }
 .panel {
   background: var(--surface);
@@ -534,9 +553,6 @@ footer {
     margin-bottom: 9px;
     font-size: 0.72rem;
   }
-  .security-note {
-    margin: 18px 0;
-  }
   .footnote {
     display: none;
   }
@@ -667,6 +683,14 @@ body:has(dialog[open]) {
   overflow: hidden;
 }
 @media (max-width: 800px) {
+  .desktop-download {
+    margin-top: 16px;
+    font-size: 0.875rem;
+  }
+  .download-link {
+    padding: 10px 14px;
+    font-size: 0.92rem;
+  }
   .welcome {
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;
@@ -683,12 +707,6 @@ body:has(dialog[open]) {
   }
   .introduction > p {
     max-width: none;
-  }
-  .security-note {
-    margin: 16px 0 0;
-  }
-  .introduction .footnote {
-    display: none;
   }
 }
 @media (max-width: 700px) {
@@ -715,18 +733,6 @@ body:has(dialog[open]) {
   }
   .introduction > p {
     line-height: 1.5;
-  }
-  .security-note {
-    gap: 10px;
-    margin: 14px 0 0;
-  }
-  .shield {
-    width: 30px;
-    height: 34px;
-    border-radius: 10px;
-  }
-  .security-note p {
-    font-size: 0.85rem;
   }
   .auth {
     padding: 20px;
