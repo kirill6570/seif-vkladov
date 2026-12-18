@@ -118,7 +118,7 @@ struct Window {
         GtkWidget* dialog = gtk_dialog_new_with_buttons("Настройка второго фактора", GTK_WINDOW(window), GTK_DIALOG_MODAL, "Отмена", GTK_RESPONSE_CANCEL, "Включить", GTK_RESPONSE_ACCEPT, nullptr);
         gtk_window_set_default_size(GTK_WINDOW(dialog), 540, 1);
         auto* box = gtk_dialog_get_content_area(GTK_DIALOG(dialog)); setMargins(box, 22); gtk_box_set_spacing(GTK_BOX(box), 12);
-        auto* explanation = textLabel("Добавьте учётную запись в приложение-аутентификатор вручную: тип TOTP, 6 цифр, период 30 секунд, SHA-1. Скопируйте ключ ниже, затем введите полученный код.");
+        auto* explanation = textLabel("Установите на телефон приложение для одноразовых кодов. Добавьте в нём учётную запись и введите ключ, показанный ниже. Затем введите шестизначный код из приложения.");
         gtk_label_set_line_wrap(GTK_LABEL(explanation), true); gtk_label_set_max_width_chars(GTK_LABEL(explanation), 48); gtk_box_pack_start(GTK_BOX(box), explanation, false, false, 0);
         auto* seed = gtk_entry_new(); gtk_entry_set_text(GTK_ENTRY(seed), secret.c_str()); gtk_editable_set_editable(GTK_EDITABLE(seed), false); gtk_box_pack_start(GTK_BOX(box), seed, false, false, 0);
         auto* code = gtk_entry_new(); gtk_entry_set_placeholder_text(GTK_ENTRY(code), "Шестизначный код"); gtk_entry_set_max_length(GTK_ENTRY(code), 6); gtk_entry_set_input_purpose(GTK_ENTRY(code), GTK_INPUT_PURPOSE_DIGITS); gtk_box_pack_start(GTK_BOX(box), code, false, false, 0); gtk_widget_show_all(dialog);
