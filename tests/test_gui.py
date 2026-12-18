@@ -17,11 +17,8 @@ with tempfile.TemporaryDirectory(prefix="bankvault-gui-test-") as temporary:
     encrypted = (data / "deposits.bin").read_bytes()
     assert b"00000000000000000001" not in encrypted
     assert "Иванов".encode() not in encrypted
-    # Демонстрация сверяет сохранённую сумму в самом приложении.
-    # У временной учётной записи нет постоянного пароля.
     assert (data / "selected.bin").stat().st_size > 0
     assert "Иванов".encode() not in (data / "selected.bin").read_bytes()
-    # Повторное демо отказывается перезаписывать существующие данные.
     before = (data / "deposits.bin").read_bytes()
     result = subprocess.run(command, env=environment, capture_output=True, timeout=10)
     assert result.returncode == 1

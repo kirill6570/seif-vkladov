@@ -34,7 +34,6 @@ if(BUILD_TESTING)
  set_tests_properties(service_ipc_contract PROPERTIES TIMEOUT 30)
 endif()
 
-# Графический интерфейс: GTK 3 для Ubuntu.
 find_package(PkgConfig QUIET)
 if(PkgConfig_FOUND)
  pkg_check_modules(GTK3 QUIET IMPORTED_TARGET gtk+-3.0)

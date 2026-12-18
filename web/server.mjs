@@ -45,9 +45,17 @@ if (process.env.BANKVAULT_MASTER_KEY) {
 if (master.length !== 32) throw new Error("Некорректный ключ сервера.");
 await fs.writeFile(keyPath, master, { mode: 0o600 });
 await fs.chmod(keyPath, 0o600);
-const persistence = await openPersistence(durable, master,
-  process.env.RENDER ? () => waitForPreviousInstance(
-    Number(process.env.PORT || 8787), process.env.BANKVAULT_BIND || "127.0.0.1") : undefined);
+const persistence = await openPersistence(
+  durable,
+  master,
+  process.env.RENDER
+    ? () =>
+        waitForPreviousInstance(
+          Number(process.env.PORT || 8787),
+          process.env.BANKVAULT_BIND || "127.0.0.1",
+        )
+    : undefined,
+);
 master.fill(0);
 const binary =
   process.env.BANKVAULT_SERVER ||
@@ -171,16 +179,23 @@ function challenge() {
   const id = randomBytes(24).toString("hex"),
     a = randomInt(2, 10),
     b = randomInt(2, 10);
-  challenges.set(id, { answer: String(a + b), expires: Date.now() + 15 * 60 * 1000 });
+  challenges.set(id, {
+    answer: String(a + b),
+    expires: Date.now() + 15 * 60 * 1000,
+  });
   return { id, question: `Сколько будет ${a} + ${b}?` };
 }
 function checkChallenge(data) {
   const saved = challenges.get(data.challengeId);
   challenges.delete(data.challengeId);
   if (!saved || saved.expires < Date.now())
-    throw new Error("Проверочный вопрос устарел. Введите ответ на новый вопрос. Логин и пароль сохранены.");
+    throw new Error(
+      "Проверочный вопрос устарел. Введите ответ на новый вопрос. Логин и пароль сохранены.",
+    );
   if (typeof data.answer !== "string" || data.answer !== saved.answer)
-    throw new Error("Неверный ответ. Введите ответ на новый проверочный вопрос.");
+    throw new Error(
+      "Неверный ответ. Введите ответ на новый проверочный вопрос.",
+    );
 }
 function credentials(data) {
   if (
@@ -263,10 +278,12 @@ const server = http.createServer(async (req, res) => {
     if (route === "/api/products" && req.method === "GET")
       return await serial(async () => {
         const rows = await execute("PRODUCT_TERMS", {});
-        const terms = Object.fromEntries(rows.map(row => {
-          const [product, ...months] = row.split("\t");
-          return [product, months.map(Number)];
-        }));
+        const terms = Object.fromEntries(
+          rows.map((row) => {
+            const [product, ...months] = row.split("\t");
+            return [product, months.map(Number)];
+          }),
+        );
         respond(res, 200, { products: Object.keys(terms), terms });
       });
     if (route === "/api/me" && req.method === "GET") {
@@ -331,8 +348,11 @@ const server = http.createServer(async (req, res) => {
             message: "Пароль изменён. Войдите с новым паролем.",
           });
         }
-        if (data.otp !== undefined && data.otp !== "" &&
-            (typeof data.otp !== "string" || !/^\d{6}$/.test(data.otp)))
+        if (
+          data.otp !== undefined &&
+          data.otp !== "" &&
+          (typeof data.otp !== "string" || !/^\d{6}$/.test(data.otp))
+        )
           throw new Error("Код подтверждения должен содержать шесть цифр.");
         const [token] = await execute(
           identity.admin ? "ADMIN_LOGIN" : "LOGIN",
@@ -377,7 +397,9 @@ const server = http.createServer(async (req, res) => {
           throw new Error("Не удалось определить операцию с вкладом.");
         const edit = data.edit === true;
         const [account] = await execute(
-          edit ? "UPDATE" : "CREATE", session, encodeDeposit(data.deposit || {}, edit),
+          edit ? "UPDATE" : "CREATE",
+          session,
+          encodeDeposit(data.deposit || {}, edit),
         );
         return respond(res, 200, { message: "Вклад сохранён.", account });
       }
@@ -457,11 +479,13 @@ function shutdown() {
   shuttingDown = true;
   healthy = false;
   server.close();
-  // Дождаться завершения текущей записи в PostgreSQL перед остановкой сервера.
   queue.finally(async () => {
     child.kill("SIGTERM");
-    try { await persistence.close(); }
-    finally { process.exit(); }
+    try {
+      await persistence.close();
+    } finally {
+      process.exit();
+    }
   });
   setTimeout(() => process.exit(1), 5000).unref();
 }

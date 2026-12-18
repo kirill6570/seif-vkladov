@@ -70,10 +70,12 @@ Deposit inputDeposit(const string& account) {
         deposit.kopecks = number("Сумма в копейках: ", 1, 1000000000000ULL);
         deposit.rateBasisPoints = number("Ставка в базисных пунктах (1000 = 10%): ", 1, 4000);
         const auto& terms = productTerms(deposit.product);
-        if (terms.front() == 0) cout << "Бессрочно\n";
+        if (terms.front() == 0)
+            cout << "Бессрочно\n";
         else {
             cout << "Сроки в месяцах:";
-            for (auto term : terms) cout << ' ' << term;
+            for (auto term : terms)
+                cout << ' ' << term;
             cout << '\n';
             deposit.months = number("Срок в месяцах: ", 1, 120);
         }

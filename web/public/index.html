@@ -2,10 +2,16 @@
 <html lang="ru">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
+    />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Сейф вкладов" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
     <meta name="theme-color" content="#1b1730" />
     <meta
       name="description"
@@ -45,7 +51,6 @@
             <span class="shield">✓</span>
             <p><strong>Данные под защитой</strong></p>
           </div>
-
         </div>
         <div class="panel auth">
           <h2 id="auth-title">Вход в приложение</h2>
@@ -100,7 +105,12 @@
                 maxlength="6"
                 autocomplete="one-time-code"
                 aria-describedby="otp-help"
-            /><span id="otp-help" class="hint">Откройте приложение с кодами подтверждения на телефоне и введите шесть цифр. Оно понадобится только при подключённой защите входа.</span></label>
+              /><span id="otp-help" class="hint"
+                >Откройте приложение с кодами подтверждения на телефоне и
+                введите шесть цифр. Оно понадобится только при подключённой
+                защите входа.</span
+              ></label
+            >
             <label id="recovery-row" hidden
               >Файл с ключом восстановления<input
                 name="recovery"
@@ -146,7 +156,8 @@
             <span>Общая сумма</span><strong id="total">0 ₽</strong>
           </div>
           <div class="panel">
-            <span>Доход по срочным вкладам за весь срок</span><strong id="interest">0 ₽</strong>
+            <span>Доход по срочным вкладам за весь срок</span
+            ><strong id="interest">0 ₽</strong>
             <small id="savings-income" hidden></small>
           </div>
           <div class="panel">
@@ -180,7 +191,13 @@
     <dialog id="discard-dialog" aria-labelledby="discard-title">
       <h2 id="discard-title">Закрыть форму?</h2>
       <p>Введённые изменения не будут сохранены.</p>
-      <div class="dialog-actions"><button type="button" id="discard-no" class="secondary">Продолжить заполнение</button><button type="button" id="discard-yes" class="danger">Закрыть без сохранения</button></div>
+      <div class="dialog-actions">
+        <button type="button" id="discard-no" class="secondary">
+          Продолжить заполнение</button
+        ><button type="button" id="discard-yes" class="danger">
+          Закрыть без сохранения
+        </button>
+      </div>
     </dialog>
   </body>
 </html>

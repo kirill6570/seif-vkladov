@@ -85,7 +85,11 @@ function setMode(value) {
           ? "Вход администратора"
           : "Вход в приложение";
   $("password-label").textContent =
-    mode === "restore" ? "Новый пароль" : administrator ? "Пароль администратора" : "Пароль";
+    mode === "restore"
+      ? "Новый пароль"
+      : administrator
+        ? "Пароль администратора"
+        : "Пароль";
   $("auth-submit").textContent =
     mode === "register"
       ? "Зарегистрироваться"
@@ -173,7 +177,8 @@ $("auth-form").onsubmit = async (event) => {
       setMode("login");
     }
   } catch (error) {
-    const needsCode = mode === "login" && error.message.startsWith("MFA_REQUIRED:");
+    const needsCode =
+      mode === "login" && error.message.startsWith("MFA_REQUIRED:");
     if (needsCode) $("otp-row").hidden = false;
     $("auth-error").textContent = needsCode
       ? "Для входа нужен код подтверждения. Введите шесть цифр из приложения на телефоне."
@@ -191,7 +196,9 @@ function showUser() {
   $("identity").hidden = !signed;
   if (signed) {
     $("user-name").textContent = user.login;
-    $("dashboard-title").textContent = user.admin ? "Все вклады и счета" : "Мои вклады и счета";
+    $("dashboard-title").textContent = user.admin
+      ? "Все вклады и счета"
+      : "Мои вклады и счета";
     $("dashboard-role").textContent = user.admin
       ? "Администрирование"
       : "Личный кабинет";
@@ -236,13 +243,14 @@ function termLabel(months) {
   if (months === 18) return "1 год 6 месяцев";
   const years = months % 12 === 0;
   const n = years ? months / 12 : months;
-  const forms = years ? {one: "год", few: "года", many: "лет"}
-                      : {one: "месяц", few: "месяца", many: "месяцев"};
+  const forms = years
+    ? { one: "год", few: "года", many: "лет" }
+    : { one: "месяц", few: "месяца", many: "месяцев" };
   return n + " " + forms[new Intl.PluralRules("ru").select(n)];
 }
 function interest(d) {
-  // В копейках промежуточное произведение может выйти за пределы точности Number.
-  const numerator = BigInt(d.kopecks) * BigInt(d.rateBasisPoints) * BigInt(d.months || 1);
+  const numerator =
+    BigInt(d.kopecks) * BigInt(d.rateBasisPoints) * BigInt(d.months || 1);
   return Number((numerator + 60000n) / 120000n);
 }
 function incomeTitle(d) {
@@ -268,12 +276,13 @@ function renderDeposits() {
   $("total").textContent = money(
     deposits.reduce((sum, d) => sum + d.kopecks, 0),
   );
-  const fixed = deposits.filter(d => d.months > 0);
-  const savings = deposits.filter(d => d.months === 0);
-  const income = rows => money(rows.reduce((sum, d) => sum + interest(d), 0));
+  const fixed = deposits.filter((d) => d.months > 0);
+  const savings = deposits.filter((d) => d.months === 0);
+  const income = (rows) => money(rows.reduce((sum, d) => sum + interest(d), 0));
   $("interest").textContent = income(fixed);
   $("savings-income").hidden = !savings.length;
-  $("savings-income").textContent = "По бессрочным счетам за месяц ≈ " + income(savings);
+  $("savings-income").textContent =
+    "По бессрочным счетам за месяц ≈ " + income(savings);
   $("count").textContent = deposits.length;
   const rows = selected();
   $("filter-status").hidden = !filters.minimum;
@@ -317,9 +326,15 @@ function requestCloseDialog() {
   $("dialog").close();
 }
 $("close-dialog").onclick = requestCloseDialog;
-$("dialog").addEventListener("cancel", event => { event.preventDefault(); requestCloseDialog(); });
+$("dialog").addEventListener("cancel", (event) => {
+  event.preventDefault();
+  requestCloseDialog();
+});
 $("discard-no").onclick = () => $("discard-dialog").close();
-$("discard-yes").onclick = () => { $("discard-dialog").close(); $("dialog").close(); };
+$("discard-yes").onclick = () => {
+  $("discard-dialog").close();
+  $("dialog").close();
+};
 function formError(form, error) {
   let node = form.querySelector(".error");
   if (!node) {
@@ -333,7 +348,12 @@ function formError(form, error) {
 }
 function dateMask(input) {
   input.addEventListener("input", () => {
-    if (!/^\d{0,8}$/.test(input.value) && !/^\d{2}\.\d{0,2}\d?$/.test(input.value) && !/^\d{2}\.\d{2}\.\d{0,4}$/.test(input.value)) return;
+    if (
+      !/^\d{0,8}$/.test(input.value) &&
+      !/^\d{2}\.\d{0,2}\d?$/.test(input.value) &&
+      !/^\d{2}\.\d{2}\.\d{0,4}$/.test(input.value)
+    )
+      return;
     const digits = input.value.replace(/\./g, "");
     input.value =
       digits.slice(0, 2) +
@@ -343,44 +363,58 @@ function dateMask(input) {
 }
 async function editDeposit(d) {
   let products, terms;
-  try { ({products, terms} = await api("products")); }
-  catch (error) { toast(error.message); return; }
+  try {
+    ({ products, terms } = await api("products"));
+  } catch (error) {
+    toast(error.message);
+    return;
+  }
   dialog(
     d ? "Изменение условий" : "Новый вклад или счёт",
-    `<p class="muted">${d ? "Номер изменить нельзя." : "При сохранении программа сама присвоит номер."}</p><form id="deposit-form" novalidate><div class="form-grid">${d ? '<label class="wide">Номер вклада<input name="account" readonly></label>' : ""}<label class="wide">Фамилия, имя, отчество вкладчика<input name="owner" maxlength="60" required></label><label class="wide">Банковский продукт<select name="product" required><option value="">Выберите продукт</option>${products.map(product => `<option value="${escape(product)}">${escape(product)}</option>`).join("")}</select></label><label>Дата открытия — ДД.ММ.ГГГГ<input name="opened" inputmode="numeric" placeholder="ДД.ММ.ГГГГ" required></label><label>Сумма, ₽<input name="amount" inputmode="decimal" required></label><label>Ставка в год, % (0,01–40)<input name="rate" inputmode="decimal" required></label><label>Срок<select name="months" required disabled aria-describedby="term-note"></select></label><small class="wide hint" id="term-note" hidden></small></div><div class="dialog-actions"><button type="button" class="secondary" id="cancel-deposit">Отмена</button><button class="primary">Сохранить</button></div></form>`,
+    `<p class="muted">${d ? "Номер изменить нельзя." : "При сохранении программа сама присвоит номер."}</p><form id="deposit-form" novalidate><div class="form-grid">${d ? '<label class="wide">Номер вклада<input name="account" readonly></label>' : ""}<label class="wide">Фамилия, имя, отчество вкладчика<input name="owner" maxlength="60" required></label><label class="wide">Банковский продукт<select name="product" required><option value="">Выберите продукт</option>${products.map((product) => `<option value="${escape(product)}">${escape(product)}</option>`).join("")}</select></label><label>Дата открытия — ДД.ММ.ГГГГ<input name="opened" inputmode="numeric" placeholder="ДД.ММ.ГГГГ" required></label><label>Сумма, ₽<input name="amount" inputmode="decimal" required></label><label>Ставка в год, % (0,01–40)<input name="rate" inputmode="decimal" required></label><label>Срок<select name="months" required disabled aria-describedby="term-note"></select></label><small class="wide hint" id="term-note" hidden></small></div><div class="dialog-actions"><button type="button" class="secondary" id="cancel-deposit">Отмена</button><button class="primary">Сохранить</button></div></form>`,
   );
   const form = $("deposit-form"),
     f = form.elements;
   dateMask(f.opened);
   const previousProduct = d && !products.includes(d.product);
-  if (previousProduct) f.product.add(new Option(d.product + " (архивный)", d.product));
+  if (previousProduct)
+    f.product.add(new Option(d.product + " (архивный)", d.product));
   function choices() {
     const name = f.product.value;
     const list = [...(Object.hasOwn(terms, name) ? terms[name] : [])];
-    if (d && name === d.product && !list.includes(d.months)) list.push(d.months);
+    if (d && name === d.product && !list.includes(d.months))
+      list.push(d.months);
     return list;
   }
   function updateTerms() {
-    const name = f.product.value, list = choices();
+    const name = f.product.value,
+      list = choices();
     const perpetual = list.length === 1 && list[0] === 0;
     const original = d && name === d.product;
     f.months.replaceChildren();
-    if (!perpetual) f.months.add(new Option(name ? "Выберите срок" : "Сначала выберите продукт", ""));
+    if (!perpetual)
+      f.months.add(
+        new Option(name ? "Выберите срок" : "Сначала выберите продукт", ""),
+      );
     for (const m of list) {
       const legacy = original && !terms[name]?.includes(m);
-      f.months.add(new Option(termLabel(m) + (legacy ? " (прежний срок)" : ""), String(m)));
+      f.months.add(
+        new Option(termLabel(m) + (legacy ? " (прежний срок)" : ""), String(m)),
+      );
     }
     f.months.disabled = !name || perpetual;
     if (original) f.months.value = String(d.months);
     const hint = $("term-note");
-    hint.textContent = perpetual ? "Счёт без даты окончания. Доход за месяц оценим при неизменных сумме и ставке."
-      : original && !terms[name]?.includes(d.months) ? "Старый срок можно оставить для этой записи." : "";
+    hint.textContent = perpetual
+      ? "Счёт без даты окончания. Доход за месяц оценим при неизменных сумме и ставке."
+      : original && !terms[name]?.includes(d.months)
+        ? "Старый срок можно оставить для этой записи."
+        : "";
     hint.hidden = !hint.textContent;
   }
   f.product.onchange = updateTerms;
   if (d) {
-    for (const key of ["account", "owner", "product"])
-      f[key].value = d[key];
+    for (const key of ["account", "owner", "product"]) f[key].value = d[key];
     f.opened.value = date(d.opened);
     f.amount.value = (d.kopecks / 100).toFixed(2);
     f.rate.value = (d.rateBasisPoints / 100).toFixed(2);
@@ -410,7 +444,7 @@ async function editDeposit(d) {
       if (!/^\d{2}\.\d{2}\.\d{4}$/.test(f.opened.value))
         throw new Error("Введите дату в формате ДД.ММ.ГГГГ.");
       if (!f.product.value) throw new Error("Выберите банковский продукт.");
-      if (!choices().some(m => String(m) === f.months.value))
+      if (!choices().some((m) => String(m) === f.months.value))
         throw new Error("Выберите срок из списка для этого продукта.");
       const deposit = {
         ...(d ? { account: d.account } : {}),
@@ -421,7 +455,11 @@ async function editDeposit(d) {
         rateBasisPoints: decimal(f.rate.value),
         months: Number(f.months.value),
       };
-      if (!Number.isSafeInteger(deposit.kopecks) || deposit.kopecks < 1 || deposit.kopecks > 1e12)
+      if (
+        !Number.isSafeInteger(deposit.kopecks) ||
+        deposit.kopecks < 1 ||
+        deposit.kopecks > 1e12
+      )
         throw new Error("Введите сумму от 0,01 до 10 млрд рублей.");
       if (deposit.rateBasisPoints < 1 || deposit.rateBasisPoints > 4000)
         throw new Error("Введите ставку от 0,01 до 40 % годовых.");
@@ -445,14 +483,16 @@ function deleteDeposit(d) {
     `<p>Удалить ${d.months ? "вклад" : "счёт"} «${escape(d.product)}» с номером •••• ${escape(d.account.slice(-4))} на сумму ${money(d.kopecks)}?</p><p class="muted">Запись будет удалена из вашего хранилища.</p><div class="dialog-actions"><button class="secondary" id="delete-no">Нет, оставить</button><button class="danger" id="delete-yes">Да, удалить</button></div>`,
   );
   $("delete-no").onclick = () => $("dialog").close();
-  const yes = $("delete-yes"), no = $("delete-no"), owner = user;
+  const yes = $("delete-yes"),
+    no = $("delete-no"),
+    owner = user;
   yes.onclick = async () => {
     yes.disabled = no.disabled = true;
     $("dialog").onbeforeclose = () => false;
     try {
       await api("deposits/delete", { account: d.account });
       if (user !== owner) return;
-      deposits = deposits.filter(item => item.account !== d.account);
+      deposits = deposits.filter((item) => item.account !== d.account);
       renderDeposits();
       $("dialog").close();
       toast("Вклад удалён.");
@@ -499,10 +539,17 @@ $("filters").onclick = () => {
   form.onsubmit = (event) => {
     event.preventDefault();
     const minimum = form.elements.minimum.value.replace(",", ".");
-    if (minimum && (!/^\d+(?:\.\d{1,2})?$/.test(minimum) || !Number.isFinite(Number(minimum)) || Number(minimum) > 10000000000))
+    if (
+      minimum &&
+      (!/^\d+(?:\.\d{1,2})?$/.test(minimum) ||
+        !Number.isFinite(Number(minimum)) ||
+        Number(minimum) > 10000000000)
+    )
       return formError(
         form,
-        new Error("Минимальная сумма: от 0 до 10 млрд рублей, не более двух знаков после запятой."),
+        new Error(
+          "Минимальная сумма: от 0 до 10 млрд рублей, не более двух знаков после запятой.",
+        ),
       );
     filters = { minimum, sort: form.elements.sort.value };
     $("dialog").close();
@@ -579,7 +626,8 @@ $("report").onclick = () => {
           throw new Error("Введите дату в формате ДД.ММ.ГГГГ.");
         const iso = value.split(".").reverse().join("-");
         if (
-          iso < "1900-01-01" || iso > "2100-12-31" ||
+          iso < "1900-01-01" ||
+          iso > "2100-12-31" ||
           Number.isNaN(Date.parse(iso)) ||
           new Date(iso).toISOString().slice(0, 10) !== iso
         )
@@ -611,11 +659,12 @@ $("report").onclick = () => {
     toast("Не удалось подключиться к серверу. Обновите страницу.");
   }
 })();
-
-// Высота окна учитывает экранную клавиатуру и панели мобильного браузера.
 if (window.visualViewport) {
-  const updateViewport = () => document.documentElement.style.setProperty(
-    "--viewport-height", `${Math.round(window.visualViewport.height)}px`);
+  const updateViewport = () =>
+    document.documentElement.style.setProperty(
+      "--viewport-height",
+      `${Math.round(window.visualViewport.height)}px`,
+    );
   window.visualViewport.addEventListener("resize", updateViewport);
   updateViewport();
 }

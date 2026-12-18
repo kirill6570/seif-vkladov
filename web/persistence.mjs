@@ -31,21 +31,37 @@ export async function openPersistence(root, master, onWait) {
   let stopWaiting;
   try {
     for (let attempt = 0; ; ++attempt) {
-      const lock = await client.query("SELECT pg_try_advisory_lock(734981265) AS locked");
+      const lock = await client.query(
+        "SELECT pg_try_advisory_lock(734981265) AS locked",
+      );
       if (lock.rows[0].locked) break;
       if (!onWait || attempt >= 480)
-        throw new Error("Другой экземпляр приложения уже использует хранилище.");
+        throw new Error(
+          "Другой экземпляр приложения уже использует хранилище.",
+        );
       if (!stopWaiting) {
-        // До передачи управления проверяем ключ на последней сохранённой копии.
-        const current = await client.query("SELECT payload FROM seif_web_state WHERE id=1");
+        const current = await client.query(
+          "SELECT payload FROM seif_web_state WHERE id=1",
+        );
         if (current.rows.length) {
-          const checkKey = Buffer.from(hkdfSync("sha256", master, Buffer.from("seif-vkladov"), Buffer.from("web-snapshot"), 32));
-          try { JSON.parse(unseal(current.rows[0].payload, checkKey)); }
-          finally { checkKey.fill(0); }
+          const checkKey = Buffer.from(
+            hkdfSync(
+              "sha256",
+              master,
+              Buffer.from("seif-vkladov"),
+              Buffer.from("web-snapshot"),
+              32,
+            ),
+          );
+          try {
+            JSON.parse(unseal(current.rows[0].payload, checkKey));
+          } finally {
+            checkKey.fill(0);
+          }
         }
         stopWaiting = await onWait();
       }
-      await new Promise(resolve => setTimeout(resolve, 250));
+      await new Promise((resolve) => setTimeout(resolve, 250));
     }
   } catch (error) {
     if (stopWaiting) await stopWaiting();

@@ -1,6 +1,4 @@
 #pragma once
-
-// Именованные команды главного меню.
 enum class MenuAction {
     Exit = 0,
     CreateDatabase = 1,
@@ -14,8 +12,6 @@ enum class MenuAction {
     SortDeposits = 9,
     CalculateInterest = 10
 };
-
-// Порядок сортировки вкладов по сумме.
 enum class SortOrder {
     Ascending = 1,
     Descending = 2

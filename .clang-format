@@ -12,6 +12,7 @@ SortIncludes: Never
 PointerAlignment: Left
 ReferenceAlignment: Left
 AccessModifierOffset: -4
-InsertBraces: true
+InsertBraces: false
 SeparateDefinitionBlocks: Always
 AllowShortEnumsOnASingleLine: false
+FixNamespaceComments: false

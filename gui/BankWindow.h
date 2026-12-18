@@ -57,8 +57,8 @@ class BankWindow {
     void runDemo();
 
 public:
-    BankWindow(const filesystem::path& file, const Key& key,
-               filesystem::path screenshots = {}, bool isOperator = false);
+    BankWindow(const filesystem::path& file, const Key& key, filesystem::path screenshots = {},
+               bool isOperator = false);
     ~BankWindow();
     int run();
 };

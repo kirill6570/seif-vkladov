@@ -16,7 +16,7 @@ void check(int result) {
 
 using Context = unique_ptr<EVP_CIPHER_CTX, decltype(&EVP_CIPHER_CTX_free)>;
 const unsigned char aad[] = "BANK-RECORD-V1";
-} // namespace
+}
 
 string randomBytes(size_t n) {
     string s(n, '\0');

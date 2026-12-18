@@ -52,7 +52,6 @@ string collectLabels(GtkWidget* widget) {
     return text;
 }
 
-// Работаем с реальными виджетами и обработчиками диалога через GTK event loop.
 gboolean interact(gpointer data) {
     auto& test = *static_cast<DialogTest*>(data);
     GList* windows = gtk_window_list_toplevels();
@@ -134,17 +133,24 @@ int main(int argc, char** argv) {
         return 77;
     }
     fs::path directory = fs::temp_directory_path() /
-        ("bankvault-gui-operations-" + to_string(chrono::steady_clock::now().time_since_epoch().count()));
+                         ("bankvault-gui-operations-" +
+                          to_string(chrono::steady_clock::now().time_since_epoch().count()));
     fs::create_directory(directory);
     try {
         Key key{};
         BankStore store(directory / "deposits.bin", key);
         store.create();
-        Deposit deposit{"00000000000000000001", "Тестовый вкладчик", "Накопительный",
-            "2026-11-20", 10000000, 1000, 12};
+        Deposit deposit{"00000000000000000001",
+                        "Тестовый вкладчик",
+                        "Накопительный",
+                        "2026-11-20",
+                        10000000,
+                        1000,
+                        12};
         store.add(deposit);
         DialogTest found{"Поиск вклада", deposit.account, "Тестовый вкладчик"};
-        DialogTest missing{"Поиск вклада", "00000000000000000002", "Вклад с таким номером не найден."};
+        DialogTest missing{"Поиск вклада", "00000000000000000002",
+                           "Вклад с таким номером не найден."};
         DialogTest interest{"Расчёт дохода", deposit.account, "Доход за срок: 10000,00 ₽"};
         checkDialog(store, found, false);
         checkDialog(store, missing, false);

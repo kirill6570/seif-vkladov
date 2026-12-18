@@ -12,7 +12,6 @@
 using namespace std;
 
 namespace {
-// Очищаем введённый пароль и при успешной проверке, и при исключении.
 Key signIn(const Auth& auth, const string& prompt = "Логин: ") {
     string name = ask(prompt);
     string secret = password();
@@ -80,7 +79,6 @@ void addDeposit(BankStore& store) {
     }
 }
 
-// Поиск, изменение, удаление и расчёт выполняются для выбранного ключа.
 void processDeposit(BankStore& store, MenuAction menuAction) {
     string account = ask("Номер вклада: ");
     Deposit deposit;
@@ -104,8 +102,9 @@ void processDeposit(BankStore& store, MenuAction menuAction) {
         }
     } else if (menuAction == MenuAction::CalculateInterest) {
         uint64_t interest = projectedInterest(deposit);
-        cout << (deposit.months ? "Простые проценты без капитализации: " : "Оценка за месяц: ") << interest / 100 << '.' << setfill('0')
-             << setw(2) << interest % 100 << setfill(' ') << " руб.\n";
+        cout << (deposit.months ? "Простые проценты без капитализации: " : "Оценка за месяц: ")
+             << interest / 100 << '.' << setfill('0') << setw(2) << interest % 100 << setfill(' ')
+             << " руб.\n";
     }
 }
 
@@ -173,7 +172,7 @@ void runMenu(BankStore& store, const Auth& auth) {
         }
     }
 }
-} // namespace
+}
 
 int runApplication() {
     cout << "БАНКОВСКИЕ ВКЛАДЫ | защищённое учебное хранилище\n";

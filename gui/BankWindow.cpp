@@ -16,16 +16,18 @@ void pack(GtkWidget* box, GtkWidget* child, bool expand = false) {
 }
 }
 
-BankWindow::BankWindow(const filesystem::path& file, const Key& key,
-                       filesystem::path screenshots, bool isOperator)
-    : store(file, key), exported(file.parent_path() / "selected.bin", key), database(file), demoScreens(move(screenshots)), operatorRole(isOperator), sessionKey(key) {
+BankWindow::BankWindow(const filesystem::path& file, const Key& key, filesystem::path screenshots,
+                       bool isOperator)
+    : store(file, key), exported(file.parent_path() / "selected.bin", key), database(file),
+      demoScreens(move(screenshots)), operatorRole(isOperator), sessionKey(key) {
     window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
     gtk_window_set_title(GTK_WINDOW(window), "Сейф вкладов — управление вкладами");
     gtk_window_set_default_size(GTK_WINDOW(window), 1360, 900);
     gtk_window_set_position(GTK_WINDOW(window), GTK_WIN_POS_CENTER);
     g_signal_connect(window, "destroy", G_CALLBACK(+[](GtkWidget*, gpointer) {
-        gtk_main_quit();
-    }), nullptr);
+                         gtk_main_quit();
+                     }),
+                     nullptr);
 
     GtkWidget* root = verticalBox(0);
     gtk_container_add(GTK_CONTAINER(window), root);
@@ -37,7 +39,10 @@ BankWindow::BankWindow(const filesystem::path& file, const Key& key,
     pack(header, heading, true);
     GtkWidget* identity = verticalBox(6);
     bool client = filesystem::exists(file.parent_path() / "client.role");
-    pack(identity, textLabel(client ? "Личный кабинет" : operatorRole ? "Рабочее пространство • Оператор" : "Рабочее пространство • Администратор", "secure"));
+    pack(identity, textLabel(client         ? "Личный кабинет"
+                             : operatorRole ? "Рабочее пространство • Оператор"
+                                            : "Рабочее пространство • Администратор",
+                             "secure"));
     pack(header, identity);
     pack(header, themeSwitch());
     gtk_style_context_add_class(gtk_widget_get_style_context(header), "topbar");
@@ -69,9 +74,11 @@ BankWindow::BankWindow(const filesystem::path& file, const Key& key,
         GtkWidget* button = gtk_button_new_with_label(title);
         g_object_set_data(G_OBJECT(button), "action", GINT_TO_POINTER(static_cast<int>(action)));
         g_signal_connect(button, "clicked", G_CALLBACK(+[](GtkButton* button, gpointer self) {
-            auto action = static_cast<WindowAction>(GPOINTER_TO_INT(g_object_get_data(G_OBJECT(button), "action")));
-            static_cast<BankWindow*>(self)->dispatch(action);
-        }), this);
+                             auto action = static_cast<WindowAction>(
+                                 GPOINTER_TO_INT(g_object_get_data(G_OBJECT(button), "action")));
+                             static_cast<BankWindow*>(self)->dispatch(action);
+                         }),
+                         this);
         pack(sidebar, button);
     };
     pack(sidebar, textLabel("ПРЕДСТАВЛЕНИЕ", "muted"));
@@ -81,14 +88,16 @@ BankWindow::BankWindow(const filesystem::path& file, const Key& key,
     actionButton("Все вклады", WindowAction::ViewDatabase);
     actionButton("Сроки вкладов", WindowAction::ShowMaturities);
     actionButton("Проверить целостность", WindowAction::VerifyIntegrity);
-    if (!operatorRole) actionButton("Операторы и доступ", WindowAction::ManageOperators);
+    if (!operatorRole)
+        actionButton("Операторы и доступ", WindowAction::ManageOperators);
     if ((!operatorRole || client) && filesystem::exists(file.parent_path() / "account.bin")) {
         actionButton("Ключ восстановления", WindowAction::CreateRecoveryKey);
         actionButton("Сменить пароль", WindowAction::ChangePassword);
     }
     actionButton("Выйти", WindowAction::ExitApplication);
     GtkWidget* navigation = gtk_scrolled_window_new(nullptr, nullptr);
-    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(navigation), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(navigation), GTK_POLICY_NEVER,
+                                   GTK_POLICY_AUTOMATIC);
     gtk_container_add(GTK_CONTAINER(navigation), sidebar);
     pack(body, navigation);
 
@@ -108,18 +117,21 @@ BankWindow::BankWindow(const filesystem::path& file, const Key& key,
     count = textLabel("Записей: 0", "muted");
     pack(overview, count);
 
-    rows = gtk_list_store_new(7, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING,
-                              G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING);
+    rows = gtk_list_store_new(7, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING,
+                              G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING);
     table = gtk_tree_view_new_with_model(GTK_TREE_MODEL(rows));
-    const char* names[] = {"Номер вклада", "Вкладчик", "Продукт", "Открыт", "Сумма, ₽", "Ставка", "Срок"};
+    const char* names[] = {"Номер вклада", "Вкладчик", "Продукт", "Открыт",
+                           "Сумма, ₽",     "Ставка",   "Срок"};
     for (int i = 0; i < 7; ++i) {
         GtkCellRenderer* renderer = gtk_cell_renderer_text_new();
-        GtkTreeViewColumn* column = gtk_tree_view_column_new_with_attributes(names[i], renderer, "text", i, nullptr);
+        GtkTreeViewColumn* column =
+            gtk_tree_view_column_new_with_attributes(names[i], renderer, "text", i, nullptr);
         gtk_tree_view_column_set_resizable(column, true);
         gtk_tree_view_append_column(GTK_TREE_VIEW(table), column);
     }
     GtkWidget* scroll = gtk_scrolled_window_new(nullptr, nullptr);
-    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_AUTOMATIC,
+                                   GTK_POLICY_AUTOMATIC);
     gtk_widget_set_size_request(scroll, 880, 380);
     gtk_container_add(GTK_CONTAINER(scroll), table);
     gtk_style_context_add_class(gtk_widget_get_style_context(scroll), "deposit-list");
@@ -127,32 +139,39 @@ BankWindow::BankWindow(const filesystem::path& file, const Key& key,
     status = textLabel("", "status");
     pack(content, status);
 
-
     g_signal_connect(createButton, "clicked", G_CALLBACK(+[](GtkButton*, gpointer self) {
-        static_cast<BankWindow*>(self)->dispatch(WindowAction::CreateDatabase);
-    }), this);
+                         static_cast<BankWindow*>(self)->dispatch(WindowAction::CreateDatabase);
+                     }),
+                     this);
     g_signal_connect(addButton, "clicked", G_CALLBACK(+[](GtkButton*, gpointer self) {
-        static_cast<BankWindow*>(self)->dispatch(WindowAction::AddDeposit);
-    }), this);
+                         static_cast<BankWindow*>(self)->dispatch(WindowAction::AddDeposit);
+                     }),
+                     this);
     g_signal_connect(editButton, "clicked", G_CALLBACK(+[](GtkButton*, gpointer self) {
-        static_cast<BankWindow*>(self)->dispatch(WindowAction::EditDeposit);
-    }), this);
+                         static_cast<BankWindow*>(self)->dispatch(WindowAction::EditDeposit);
+                     }),
+                     this);
     g_signal_connect(deleteButton, "clicked", G_CALLBACK(+[](GtkButton*, gpointer self) {
-        static_cast<BankWindow*>(self)->dispatch(WindowAction::DeleteDeposit);
-    }), this);
+                         static_cast<BankWindow*>(self)->dispatch(WindowAction::DeleteDeposit);
+                     }),
+                     this);
     g_signal_connect(searchButton, "clicked", G_CALLBACK(+[](GtkButton*, gpointer self) {
-        static_cast<BankWindow*>(self)->dispatch(WindowAction::SearchDeposit);
-    }), this);
+                         static_cast<BankWindow*>(self)->dispatch(WindowAction::SearchDeposit);
+                     }),
+                     this);
     g_signal_connect(interestButton, "clicked", G_CALLBACK(+[](GtkButton*, gpointer self) {
-        static_cast<BankWindow*>(self)->dispatch(WindowAction::CalculateInterest);
-    }), this);
+                         static_cast<BankWindow*>(self)->dispatch(WindowAction::CalculateInterest);
+                     }),
+                     this);
     g_signal_connect(refreshButton, "clicked", G_CALLBACK(+[](GtkButton*, gpointer self) {
-        static_cast<BankWindow*>(self)->dispatch(WindowAction::RefreshDeposits);
-    }), this);
+                         static_cast<BankWindow*>(self)->dispatch(WindowAction::RefreshDeposits);
+                     }),
+                     this);
     g_signal_connect(gtk_tree_view_get_selection(GTK_TREE_VIEW(table)), "changed",
-        G_CALLBACK(+[](GtkTreeSelection*, gpointer self) {
-            static_cast<BankWindow*>(self)->updateSelectionButtons();
-        }), this);
+                     G_CALLBACK(+[](GtkTreeSelection*, gpointer self) {
+                         static_cast<BankWindow*>(self)->updateSelectionButtons();
+                     }),
+                     this);
     if (filesystem::exists(database)) {
         refresh();
     } else {
@@ -176,9 +195,9 @@ void BankWindow::appendRow(const Deposit& deposit) {
     string amount = money(deposit.kopecks);
     string rate = money(deposit.rateBasisPoints) + "%";
     string months = termLabel(deposit.months);
-    gtk_list_store_set(rows, &row, 0, deposit.account.c_str(), 1, deposit.owner.c_str(),
-        2, deposit.product.c_str(), 3, deposit.opened.c_str(), 4, amount.c_str(),
-        5, rate.c_str(), 6, months.c_str(), -1);
+    gtk_list_store_set(rows, &row, 0, deposit.account.c_str(), 1, deposit.owner.c_str(), 2,
+                       deposit.product.c_str(), 3, deposit.opened.c_str(), 4, amount.c_str(), 5,
+                       rate.c_str(), 6, months.c_str(), -1);
 }
 
 void BankWindow::updateSelectionButtons() {
@@ -206,16 +225,16 @@ bool BankWindow::selectedDeposit(Deposit& deposit) {
     return true;
 }
 
-// База читается последовательно; строка появляется только после проверки тега.
 void BankWindow::refresh() {
     gtk_list_store_clear(rows);
     size_t total = 0;
     uint64_t sum = 0;
     try {
-        total = browseDeposits(viewingExport ? exported : store, browseOptions, [&](const Deposit& deposit) {
-            appendRow(deposit);
-            sum += deposit.kopecks;
-        });
+        total = browseDeposits(viewingExport ? exported : store, browseOptions,
+                               [&](const Deposit& deposit) {
+                                   appendRow(deposit);
+                                   sum += deposit.kopecks;
+                               });
     } catch (...) {
         gtk_list_store_clear(rows);
         gtk_label_set_text(GTK_LABEL(count), "Список недоступен");
@@ -224,13 +243,18 @@ void BankWindow::refresh() {
         gtk_widget_set_sensitive(interestButton, false);
         throw;
     }
-    gtk_label_set_text(GTK_LABEL(count), ((viewingExport ? "Выборка  |  " : "Портфель  |  ") + to_string(total) + " записей  •  " + money(sum) + " ₽" + (browseOptions.minimumEnabled ? "  •  Фильтр активен" : "")).c_str());
+    gtk_label_set_text(GTK_LABEL(count),
+                       ((viewingExport ? "Выборка  |  " : "Портфель  |  ") + to_string(total) +
+                        " записей  •  " + money(sum) + " ₽" +
+                        (browseOptions.minimumEnabled ? "  •  Фильтр активен" : ""))
+                           .c_str());
     gtk_widget_set_sensitive(createButton, false);
     gtk_widget_set_sensitive(addButton, !viewingExport);
     gtk_widget_set_sensitive(searchButton, true);
     gtk_widget_set_sensitive(interestButton, true);
     updateSelectionButtons();
-    setStatus(total ? "Данные актуальны. Выберите вклад для работы." : "По текущему условию записей нет.");
+    setStatus(total ? "Данные актуальны. Выберите вклад для работы."
+                    : "По текущему условию записей нет.");
 }
 
 void BankWindow::dispatch(WindowAction action) {
@@ -243,7 +267,9 @@ void BankWindow::dispatch(WindowAction action) {
         case WindowAction::AddDeposit: {
             Deposit deposit;
             if (requestDeposit(GTK_WINDOW(window), deposit, demoScreens, false,
-                               [&](const Deposit& value) { store.add(value); })) {
+                               [&](const Deposit& value) {
+                                   store.add(value);
+                               })) {
                 refresh();
                 setStatus("Вклад успешно добавлен.");
             }
@@ -251,8 +277,10 @@ void BankWindow::dispatch(WindowAction action) {
         }
         case WindowAction::EditDeposit: {
             Deposit deposit;
-            if (selectedDeposit(deposit) && requestDeposit(GTK_WINDOW(window), deposit, {}, true,
-                    [&](const Deposit& value) { store.update(value); })) {
+            if (selectedDeposit(deposit) &&
+                requestDeposit(GTK_WINDOW(window), deposit, {}, true, [&](const Deposit& value) {
+                    store.update(value);
+                })) {
                 refresh();
                 setStatus("Изменения сохранены.");
             }
@@ -263,12 +291,14 @@ void BankWindow::dispatch(WindowAction action) {
             if (!selectedDeposit(deposit)) {
                 break;
             }
-            GtkWidget* confirmation = gtk_message_dialog_new(GTK_WINDOW(window), GTK_DIALOG_MODAL,
-                GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE, "Удалить вклад %s?", deposit.account.c_str());
+            GtkWidget* confirmation = gtk_message_dialog_new(
+                GTK_WINDOW(window), GTK_DIALOG_MODAL, GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE,
+                "Удалить вклад %s?", deposit.account.c_str());
             gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(confirmation),
-                "Вкладчик: %s. Это действие нельзя отменить.", deposit.owner.c_str());
+                                                     "Вкладчик: %s. Это действие нельзя отменить.",
+                                                     deposit.owner.c_str());
             gtk_dialog_add_buttons(GTK_DIALOG(confirmation), "Отмена", GTK_RESPONSE_CANCEL,
-                "Удалить", GTK_RESPONSE_ACCEPT, nullptr);
+                                   "Удалить", GTK_RESPONSE_ACCEPT, nullptr);
             int response = gtk_dialog_run(GTK_DIALOG(confirmation));
             gtk_widget_destroy(confirmation);
             if (response == GTK_RESPONSE_ACCEPT) {
@@ -285,16 +315,20 @@ void BankWindow::dispatch(WindowAction action) {
             showInterestDialog(GTK_WINDOW(window), store);
             break;
         case WindowAction::BrowseDeposits:
-            if (requestBrowseOptions(GTK_WINDOW(window), browseOptions)) refresh();
+            if (requestBrowseOptions(GTK_WINDOW(window), browseOptions))
+                refresh();
             break;
         case WindowAction::ExportDeposits: {
             BrowseOptions selection;
             selection.minimumEnabled = true;
-            if (!requestBrowseOptions(GTK_WINDOW(window), selection)) break;
+            if (!requestBrowseOptions(GTK_WINDOW(window), selection))
+                break;
             if (filesystem::exists(database.parent_path() / "selected.bin") &&
-                !confirm(GTK_WINDOW(window), "Заменить ранее сохранённую выборку?")) break;
-            size_t saved = store.exportMinimum(database.parent_path() / "selected.bin",
-                selection.minimumEnabled ? selection.minimumKopecks : 0);
+                !confirm(GTK_WINDOW(window), "Заменить ранее сохранённую выборку?"))
+                break;
+            size_t saved =
+                store.exportMinimum(database.parent_path() / "selected.bin",
+                                    selection.minimumEnabled ? selection.minimumKopecks : 0);
             setStatus("Выборка сохранена. Записей: " + to_string(saved));
             break;
         }
@@ -316,8 +350,11 @@ void BankWindow::dispatch(WindowAction action) {
             if (filesystem::exists(database.parent_path() / "selected.bin")) {
                 complete = exported.verifyIntegrity() && complete;
             }
-            notify(GTK_WINDOW(window), complete ? "Целостность файлов подтверждена."
-                : "Записи проверены. Файл старого формата получит общую метку при перезаписи.");
+            notify(
+                GTK_WINDOW(window),
+                complete
+                    ? "Целостность файлов подтверждена."
+                    : "Записи проверены. Файл старого формата получит общую метку при перезаписи.");
             break;
         }
         case WindowAction::CreateRecoveryKey:
@@ -325,12 +362,14 @@ void BankWindow::dispatch(WindowAction action) {
                 saveRecoveryKey(GTK_WINDOW(window), database.parent_path(), sessionKey);
             break;
         case WindowAction::ManageOperators:
-            if (!operatorRole) manageOperators(GTK_WINDOW(window), database.parent_path(), sessionKey);
+            if (!operatorRole)
+                manageOperators(GTK_WINDOW(window), database.parent_path(), sessionKey);
             break;
         case WindowAction::ChangePassword:
             if (operatorRole && !filesystem::exists(database.parent_path() / "client.role"))
                 throw runtime_error("Сотруднику пароль меняет администратор.");
-            if (changePassword(GTK_WINDOW(window), database.parent_path())) gtk_widget_destroy(window);
+            if (changePassword(GTK_WINDOW(window), database.parent_path()))
+                gtk_widget_destroy(window);
             break;
         case WindowAction::ExitApplication:
             gtk_widget_destroy(window);
@@ -349,60 +388,77 @@ void BankWindow::dispatch(WindowAction action) {
     }
 }
 
-// Демо использует отдельную временную папку и те же обработчики кнопок.
 void BankWindow::runDemo() {
     gtk_button_clicked(GTK_BUTTON(createButton));
     gtk_button_clicked(GTK_BUTTON(addButton));
-    store.add({"00000000000000000002", "Петрова Анна Сергеевна", "Надёжный", "2026-11-30", 5000000, 850, 6});
-    store.add({"00000000000000000003", "Сидоров Алексей Игоревич", "Накопительный", "2026-11-30", 15000000, 1000, 12});
+    store.add({"00000000000000000002", "Петрова Анна Сергеевна", "Надёжный", "2026-11-30", 5000000,
+               850, 6});
+    store.add({"00000000000000000003", "Сидоров Алексей Игоревич", "Накопительный", "2026-11-30",
+               15000000, 1000, 12});
     refresh();
     Deposit restored;
     if (!store.find("00000000000000000001", restored) || restored.kopecks != 10000000) {
         demoFailed = true;
     }
-    enum class DemoStep { Portfolio, Filter, Selected };
-    struct DemoStage { BankWindow* app; DemoStep stage = DemoStep::Portfolio; };
+    enum class DemoStep {
+        Portfolio,
+        Filter,
+        Selected
+    };
+
+    struct DemoStage {
+        BankWindow* app;
+        DemoStep stage = DemoStep::Portfolio;
+    };
+
     auto* sequence = new DemoStage{this, DemoStep::Portfolio};
-    g_timeout_add(1200, [](gpointer data) -> gboolean {
-        auto* sequence = static_cast<DemoStage*>(data);
-        auto* app = sequence->app;
-        try {
-            switch (sequence->stage) {
-            case DemoStep::Portfolio:
-                sequence->stage = DemoStep::Filter;
-                captureWidget(app->window, app->demoScreens / "03-deposits.png");
-                app->browseOptions = {BrowseOrder::Descending, true, 10000000};
-                app->refresh();
-                return G_SOURCE_CONTINUE;
-            case DemoStep::Filter:
-                sequence->stage = DemoStep::Selected;
-                captureWidget(app->window, app->demoScreens / "04-filter.png");
-                app->store.exportMinimum(app->database.parent_path() / "selected.bin", 10000000);
-                app->viewingExport = true;
-                app->browseOptions = BrowseOptions{};
-                app->refresh();
-                return G_SOURCE_CONTINUE;
-            case DemoStep::Selected:
-                captureWidget(app->window, app->demoScreens / "05-selected.png");
-                break;
+    g_timeout_add(
+        1200,
+        [](gpointer data) -> gboolean {
+            auto* sequence = static_cast<DemoStage*>(data);
+            auto* app = sequence->app;
+            try {
+                switch (sequence->stage) {
+                case DemoStep::Portfolio:
+                    sequence->stage = DemoStep::Filter;
+                    captureWidget(app->window, app->demoScreens / "03-deposits.png");
+                    app->browseOptions = {BrowseOrder::Descending, true, 10000000};
+                    app->refresh();
+                    return G_SOURCE_CONTINUE;
+                case DemoStep::Filter:
+                    sequence->stage = DemoStep::Selected;
+                    captureWidget(app->window, app->demoScreens / "04-filter.png");
+                    app->store.exportMinimum(app->database.parent_path() / "selected.bin",
+                                             10000000);
+                    app->viewingExport = true;
+                    app->browseOptions = BrowseOptions{};
+                    app->refresh();
+                    return G_SOURCE_CONTINUE;
+                case DemoStep::Selected:
+                    captureWidget(app->window, app->demoScreens / "05-selected.png");
+                    break;
+                }
+            } catch (const exception& error) {
+                cerr << error.what() << '\n';
+                app->demoFailed = true;
             }
-        } catch (const exception& error) {
-            cerr << error.what() << '\n';
-            app->demoFailed = true;
-        }
-        gtk_widget_destroy(app->window);
-        delete sequence;
-        return G_SOURCE_REMOVE;
-    }, sequence);
+            gtk_widget_destroy(app->window);
+            delete sequence;
+            return G_SOURCE_REMOVE;
+        },
+        sequence);
 }
 
 int BankWindow::run() {
     gtk_widget_show_all(window);
     if (!demoScreens.empty()) {
-        g_timeout_add(400, [](gpointer self) -> gboolean {
-            static_cast<BankWindow*>(self)->runDemo();
-            return G_SOURCE_REMOVE;
-        }, this);
+        g_timeout_add(
+            400,
+            [](gpointer self) -> gboolean {
+                static_cast<BankWindow*>(self)->runDemo();
+                return G_SOURCE_REMOVE;
+            },
+            this);
     }
     gtk_main();
     return demoFailed ? 1 : 0;

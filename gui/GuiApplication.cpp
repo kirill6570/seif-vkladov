@@ -50,8 +50,11 @@ int runGraphicalApplication(int argc, char* argv[]) {
         if (data != filesystem::path("data") && screenshots.empty()) {
             accountSession = make_unique<SessionLock>(data);
         }
-        if ((!operatorRole || filesystem::exists(data / "client.role")) && screenshots.empty() && !filesystem::exists(data / "recovery.bin") &&
-            confirm(nullptr, "Настроить восстановление доступа? Сохраните отдельный файл ключа в надёжном месте. Если пароль будет забыт, этот файл понадобится для его сброса.")) {
+        if ((!operatorRole || filesystem::exists(data / "client.role")) && screenshots.empty() &&
+            !filesystem::exists(data / "recovery.bin") &&
+            confirm(nullptr,
+                    "Настроить восстановление доступа? Сохраните отдельный файл ключа в надёжном "
+                    "месте. Если пароль будет забыт, этот файл понадобится для его сброса.")) {
             saveRecoveryKey(nullptr, data, key);
         }
         BankWindow window(data / "deposits.bin", key, screenshots, operatorRole);

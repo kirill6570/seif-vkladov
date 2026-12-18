@@ -10,7 +10,6 @@ namespace {
 const std::string testSecret0 = temporaryDemoPassword();
 }
 
-
 using namespace std;
 namespace fs = filesystem;
 
@@ -88,17 +87,18 @@ int main() {
         ifstream whole(source, ios::binary);
         string original((istreambuf_iterator<char>(whole)), {});
         auto firstSize = static_cast<unsigned char>(original[8]) |
-            (static_cast<unsigned char>(original[9]) << 8);
+                         (static_cast<unsigned char>(original[9]) << 8);
         size_t split = 12 + firstSize;
         size_t end = original.size() - 60;
-        for (const auto& modified : {
-                 original.substr(0, 8) + original.substr(split),
-                 original.substr(0, 8) + original.substr(split, end - split) +
-                    original.substr(8, split - 8) + original.substr(end)}) {
+        for (const auto& modified : {original.substr(0, 8) + original.substr(split),
+                                     original.substr(0, 8) + original.substr(split, end - split) +
+                                         original.substr(8, split - 8) + original.substr(end)}) {
             ofstream out(source, ios::binary | ios::trunc);
             out << modified;
             out.close();
-            fails([&] { db.verifyIntegrity(); });
+            fails([&] {
+                db.verifyIntegrity();
+            });
         }
         ofstream restore(source, ios::binary | ios::trunc);
         restore << original;
@@ -108,26 +108,28 @@ int main() {
         expect(!db.find(second.account, found));
         fails([&] {
             auto source = directory / "deposits.bin";
-        ifstream whole(source, ios::binary);
-        string original((istreambuf_iterator<char>(whole)), {});
-        auto firstSize = static_cast<unsigned char>(original[8]) |
-            (static_cast<unsigned char>(original[9]) << 8);
-        size_t split = 12 + firstSize;
-        size_t end = original.size() - 60;
-        for (const auto& modified : {
-                 original.substr(0, 8) + original.substr(split),
-                 original.substr(0, 8) + original.substr(split, end - split) +
-                    original.substr(8, split - 8) + original.substr(end)}) {
-            ofstream out(source, ios::binary | ios::trunc);
-            out << modified;
-            out.close();
-            fails([&] { db.verifyIntegrity(); });
-        }
-        ofstream restore(source, ios::binary | ios::trunc);
-        restore << original;
-        restore.close();
-        expect(db.verifyIntegrity());
-        db.erase(second.account);
+            ifstream whole(source, ios::binary);
+            string original((istreambuf_iterator<char>(whole)), {});
+            auto firstSize = static_cast<unsigned char>(original[8]) |
+                             (static_cast<unsigned char>(original[9]) << 8);
+            size_t split = 12 + firstSize;
+            size_t end = original.size() - 60;
+            for (const auto& modified :
+                 {original.substr(0, 8) + original.substr(split),
+                  original.substr(0, 8) + original.substr(split, end - split) +
+                      original.substr(8, split - 8) + original.substr(end)}) {
+                ofstream out(source, ios::binary | ios::trunc);
+                out << modified;
+                out.close();
+                fails([&] {
+                    db.verifyIntegrity();
+                });
+            }
+            ofstream restore(source, ios::binary | ios::trunc);
+            restore << original;
+            restore.close();
+            expect(db.verifyIntegrity());
+            db.erase(second.account);
         });
         BankStore reopened(directory / "deposits.bin", key);
         expect(reopened.find(d.account, found));

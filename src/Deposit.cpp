@@ -9,14 +9,15 @@
 
 using namespace std;
 
-// Номер хранится строкой. Отбрасываем остаток диапазона для равновероятных цифр.
 string generateAccount() {
     string account;
     while (account.size() < 20) {
         for (unsigned char byte : randomBytes(24)) {
-            if (byte >= 250 || (account.empty() && byte % 10 == 0)) continue;
+            if (byte >= 250 || (account.empty() && byte % 10 == 0))
+                continue;
             account += static_cast<char>('0' + byte % 10);
-            if (account.size() == 20) break;
+            if (account.size() == 20)
+                break;
         }
     }
     return account;
@@ -28,7 +29,6 @@ struct Product {
     vector<uint32_t> months;
 };
 
-// Ноль зарезервирован за счетами без даты окончания.
 const vector<Product> catalog{
     {"Стабильный доход", {6, 12, 18, 24}},
     {"Накопительный счёт", {0}},
@@ -42,7 +42,8 @@ const vector<Product> catalog{
 const vector<string>& bankProducts() {
     static const vector<string> names = [] {
         vector<string> result;
-        for (const auto& product : catalog) result.push_back(product.name);
+        for (const auto& product : catalog)
+            result.push_back(product.name);
         return result;
     }();
     return names;
@@ -50,14 +51,17 @@ const vector<string>& bankProducts() {
 
 const vector<uint32_t>& productTerms(const string& name) {
     for (const auto& product : catalog)
-        if (name == product.name) return product.months;
+        if (name == product.name)
+            return product.months;
     static const vector<uint32_t> empty;
     return empty;
 }
 
 string termLabel(uint32_t months) {
-    if (months == 0) return "Бессрочно";
-    if (months == 18) return "1 год 6 месяцев";
+    if (months == 0)
+        return "Бессрочно";
+    if (months == 18)
+        return "1 год 6 месяцев";
     if (months % 12 == 0) {
         const auto years = months / 12;
         return to_string(years) + (years == 1 ? " год" : years < 5 ? " года" : " лет");
@@ -65,20 +69,20 @@ string termLabel(uint32_t months) {
     auto units = months % 10;
     const auto last = months % 100;
     const bool teens = last >= 11 && last <= 14;
-    return to_string(months) + (!teens && units == 1 ? " месяц" :
-        !teens && units >= 2 && units <= 4 ? " месяца" : " месяцев");
+    return to_string(months) + (!teens && units == 1                 ? " месяц"
+                                : !teens && units >= 2 && units <= 4 ? " месяца"
+                                                                     : " месяцев");
 }
 
 void validateInput(const Deposit& deposit, const Deposit* original) {
-    // Старые записи остаются читаемыми, даже если ставка выше нового лимита.
     if (deposit.rateBasisPoints < 1 || deposit.rateBasisPoints > 4000)
         throw runtime_error("Введите ставку от 0,01 до 40 % годовых.");
     validate(deposit);
     validateNewLogin(deposit.owner);
     const auto& terms = productTerms(deposit.product);
-    // Разрешаем оставить исходную пару только при правке той же старой записи.
     const bool unchanged = original && original->account == deposit.account &&
-        original->product == deposit.product && original->months == deposit.months;
+                           original->product == deposit.product &&
+                           original->months == deposit.months;
     const bool retired = deposit.product == "Накопительный" || deposit.product == "Детский";
     if (terms.empty() && !(unchanged && retired))
         throw runtime_error("Выберите банковский продукт из списка.");
@@ -99,7 +103,8 @@ void validate(const Deposit& deposit) {
     }
     for (const auto& s : {deposit.owner, deposit.product}) {
         if (s.empty() || s.size() > 160 || s.find_first_of("\r\n\t") != string::npos) {
-            throw runtime_error("Фамилия, имя, отчество и продукт: 1–160 байт, без табуляции и переводов строки.");
+            throw runtime_error(
+                "Фамилия, имя, отчество и продукт: 1–160 байт, без табуляции и переводов строки.");
         }
     }
     if (deposit.opened.size() != 10 || deposit.opened[4] != '-' || deposit.opened[7] != '-' ||
@@ -129,30 +134,30 @@ void validate(const Deposit& deposit) {
 
 string encode(const Deposit& deposit) {
     validate(deposit);
-    ostringstream o;
-    o << deposit.account << '\n'
-      << deposit.owner << '\n'
-      << deposit.product << '\n'
-      << deposit.opened << '\n'
-      << deposit.kopecks << '\n'
-      << deposit.rateBasisPoints << '\n'
-      << deposit.months << '\n';
-    return o.str();
+    ostringstream output;
+    output << deposit.account << '\n'
+           << deposit.owner << '\n'
+           << deposit.product << '\n'
+           << deposit.opened << '\n'
+           << deposit.kopecks << '\n'
+           << deposit.rateBasisPoints << '\n'
+           << deposit.months << '\n';
+    return output.str();
 }
 
-Deposit decode(const string& s) {
+Deposit decode(const string& data) {
     Deposit deposit;
-    istringstream i(s);
-    getline(i, deposit.account);
-    getline(i, deposit.owner);
-    getline(i, deposit.product);
-    getline(i, deposit.opened);
-    // Разбираем только десятичные цифры: знаки, дроби и переполнение запрещены.
+    istringstream input(data);
+    getline(input, deposit.account);
+    getline(input, deposit.owner);
+    getline(input, deposit.product);
+    getline(input, deposit.opened);
     auto number = [&]() -> uint64_t {
         string value;
-        if (!(i >> value) || value.empty() ||
+        if (!(input >> value) || value.empty() ||
             value.find_first_not_of("0123456789") != string::npos)
-            throw runtime_error("Сумма, ставка и срок должны быть неотрицательными целыми числами.");
+            throw runtime_error(
+                "Сумма, ставка и срок должны быть неотрицательными целыми числами.");
         uint64_t result = 0;
         auto parsed = from_chars(value.data(), value.data() + value.size(), result);
         if (parsed.ec != errc{} || parsed.ptr != value.data() + value.size())
@@ -165,15 +170,16 @@ Deposit decode(const string& s) {
         throw runtime_error("Ставка или срок превышают допустимый диапазон.");
     deposit.rateBasisPoints = static_cast<uint32_t>(rate);
     deposit.months = static_cast<uint32_t>(months);
-    i >> ws;
-    if (!i.eof()) throw runtime_error("Лишние данные записи.");
+    input >> ws;
+    if (!input.eof())
+        throw runtime_error("Лишние данные записи.");
     validate(deposit);
     return deposit;
 }
 
 uint64_t projectedInterest(const Deposit& deposit) {
     validate(deposit);
-    // Для бессрочных счетов показываем оценку за один месяц при неизменном остатке.
     const auto period = deposit.months ? deposit.months : 1;
-    return (deposit.kopecks * deposit.rateBasisPoints * period + 60000) / 120000;
+    return (deposit.kopecks * deposit.rateBasisPoints * period +
+            60000) / 120000;
 }

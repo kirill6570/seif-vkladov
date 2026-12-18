@@ -59,10 +59,12 @@ void frame(ostream& out, const Deposit& d, const Key& key) {
 
 void synchronize(const fs::path& path, bool directory = false) {
     int descriptor = open(path.c_str(), O_RDONLY | (directory ? O_DIRECTORY : 0));
-    if (descriptor < 0) throw runtime_error("Не удалось открыть файл для синхронизации.");
+    if (descriptor < 0)
+        throw runtime_error("Не удалось открыть файл для синхронизации.");
     int result = fsync(descriptor);
     close(descriptor);
-    if (result != 0) throw runtime_error("Не удалось подтвердить запись на диск.");
+    if (result != 0)
+        throw runtime_error("Не удалось подтвердить запись на диск.");
 }
 
 void commit(const fs::path& temporary, const fs::path& target) {
@@ -74,7 +76,7 @@ void commit(const fs::path& temporary, const fs::path& target) {
 void protect(const fs::path& p) {
     fs::permissions(p, fs::perms::owner_read | fs::perms::owner_write);
 }
-} // namespace
+}
 
 void BankStore::create() {
     if (fs::exists(path)) {
@@ -104,7 +106,8 @@ void BankStore::each(const function<void(const Deposit&)>& visit) const {
     streamoff end = in.tellg();
     if (version == "BANKGCM2") {
         end -= FooterSize;
-        if (end < 8) throw runtime_error("Контрольная метка отсутствует.");
+        if (end < 8)
+            throw runtime_error("Контрольная метка отсутствует.");
         in.seekg(0);
         string expected = digest(in, end);
         string footer(FooterSize, '\0');
@@ -113,7 +116,8 @@ void BankStore::each(const function<void(const Deposit&)>& visit) const {
     }
     in.seekg(8);
     while (in.tellg() < end) {
-        if (!in || end - in.tellg() < 4) throw runtime_error("Повреждена длина записи.");
+        if (!in || end - in.tellg() < 4)
+            throw runtime_error("Повреждена длина записи.");
         uint32_t n = 0;
         for (int i = 0; i < 4; ++i) {
             int c = in.get();
@@ -132,7 +136,8 @@ void BankStore::each(const function<void(const Deposit&)>& visit) const {
         }
         string plain = unseal(block, key);
         if (version == "BANKGCM2") {
-            if (plain.compare(0, 4, "BV2\n") != 0) throw runtime_error("Неверная версия записи.");
+            if (plain.compare(0, 4, "BV2\n") != 0)
+                throw runtime_error("Неверная версия записи.");
             plain.erase(0, 4);
         }
         visit(decode(plain));
@@ -153,8 +158,6 @@ bool BankStore::find(const string& account, Deposit& found) const {
     return exists;
 }
 
-// Потоковая обработка одной записи: без массива всей базы; исходный файл
-// заменяется только после успешной подготовки временного файла.
 void BankStore::rewrite(const function<bool(Deposit&)>& transform, const Deposit* append) {
     fs::path temp = path;
     temp += ".tmp";
@@ -279,18 +282,23 @@ vector<Deposit> BankStore::sorted(bool descending) const {
 
 void BankStore::copyEncrypted(const fs::path& target, const Key& targetKey) const {
     ofstream out(target, ios::binary);
-    if (!out) throw runtime_error("Не удалось подготовить новую базу.");
+    if (!out)
+        throw runtime_error("Не удалось подготовить новую базу.");
     protect(target);
     header(out);
-    each([&](const Deposit& deposit) { frame(out, deposit, targetKey); });
+    each([&](const Deposit& deposit) {
+        frame(out, deposit, targetKey);
+    });
     out.close();
-    if (!out) throw runtime_error("Не удалось сохранить новую базу.");
+    if (!out)
+        throw runtime_error("Не удалось сохранить новую базу.");
     finish(target, targetKey);
     synchronize(target);
 }
 
 bool BankStore::verifyIntegrity() const {
-    each([](const Deposit&) {});
+    each([](const Deposit&) {
+    });
     ifstream in(path, ios::binary);
     char magic[8];
     return in.read(magic, 8) && string(magic, 8) == "BANKGCM2";

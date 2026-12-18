@@ -118,29 +118,42 @@ test("Браузерный клиент: доступ, валидация, оп�
     );
     const unauthorizedAdmin = client();
     assert.equal(
-      (await unauthorizedAdmin.auth("login", {
-        login: "Иванов Иван Иванович", password, admin: true,
-      })).status,
+      (
+        await unauthorizedAdmin.auth("login", {
+          login: "Иванов Иван Иванович",
+          password,
+          admin: true,
+        })
+      ).status,
       400,
       "Учётная запись пользователя не должна открывать режим администратора",
     );
     assert.equal(
-      (await unauthorizedAdmin.auth("login", {
-        login: "Сидоров Сергей Сергеевич", password, admin: true,
-      })).status,
+      (
+        await unauthorizedAdmin.auth("login", {
+          login: "Сидоров Сергей Сергеевич",
+          password,
+          admin: true,
+        })
+      ).status,
       400,
       "Пароль пользователя не должен подходить к учётной записи администратора",
     );
-    const created = await a.call("deposits/save", {deposit});
+    const created = await a.call("deposits/save", { deposit });
     assert.equal(created.status, 200, created.error);
     assert.match(created.account, /^[1-9]\d{19}$/);
-    const second = await a.call("deposits/save", {deposit: {...deposit, rateBasisPoints:4000}});
+    const second = await a.call("deposits/save", {
+      deposit: { ...deposit, rateBasisPoints: 4000 },
+    });
     assert.equal(second.status, 200);
     assert.notEqual(second.account, created.account);
-    assert.equal((await a.call("deposits/delete", {account:second.account})).status,200);
+    assert.equal(
+      (await a.call("deposits/delete", { account: second.account })).status,
+      200,
+    );
     deposit.account = created.account;
-    assert.equal((await a.call("deposits/save",{deposit})).status,400);
-    assert.deepEqual((await a.call("deposits")).deposits,[deposit]);
+    assert.equal((await a.call("deposits/save", { deposit })).status, 400);
+    assert.deepEqual((await a.call("deposits")).deposits, [deposit]);
     assert.equal(
       (
         await a.call("deposits/save", {
@@ -165,27 +178,53 @@ test("Браузерный клиент: доступ, валидация, оп�
     assert.ok(catalog.products.includes(deposit.product));
     assert.deepEqual(catalog.terms["Детская копилка"], [0]);
     assert.deepEqual(catalog.terms["Долгосрочный"], [12, 18, 24, 36]);
-    for (const [product, months] of [["Срочный", 4], ["Накопительный счёт", 0],
-      ["Детская копилка", 0], ["Долгосрочный", 36], [deposit.product, 12]]) {
-      const updated = {...deposit, product, months};
-      const r = await a.call("deposits/save", {deposit:updated, edit:true});
+    for (const [product, months] of [
+      ["Срочный", 4],
+      ["Накопительный счёт", 0],
+      ["Детская копилка", 0],
+      ["Долгосрочный", 36],
+      [deposit.product, 12],
+    ]) {
+      const updated = { ...deposit, product, months };
+      const r = await a.call("deposits/save", { deposit: updated, edit: true });
       assert.equal(r.status, 200, r.error);
       assert.deepEqual((await a.call("deposits")).deposits, [updated]);
     }
     const junk = "0(*8?:№%?*??:";
     for (const patch of [
-      ...Object.keys(deposit).map(key => ({[key]:junk})),
-      {rateBasisPoints:0}, {rateBasisPoints:4001}, {rateBasisPoints:20000},
-      {months:1.1}, {kopecks:"100"}, {account:[deposit.account]},
-      {product: "3212крутой"}, {product: "12345"}, {product: "Произвольное название"},
-      {product: " Накопительный"}, {product: ""}, {owner: "123 456 789"},
-      {owner: "Иванов Иван"}, {owner: "Иванов  Иван Иванович"},
-      {owner: "Иванов Иван Иванович "}, {owner: "Иванов Ivаn Иванович"},
-      {kopecks: 0}, {kopecks: -1}, {kopecks: 1000000000001},
-      {rateBasisPoints: 10001}, {months: 0}, {months: 121}, {product:"Детская копилка", months:3}, {product:"Срочный", months:24}, {product:"Долгосрочный", months:5},
-      {opened: "2026-13-01"}, {opened: "2025-02-29"}
+      ...Object.keys(deposit).map((key) => ({ [key]: junk })),
+      { rateBasisPoints: 0 },
+      { rateBasisPoints: 4001 },
+      { rateBasisPoints: 20000 },
+      { months: 1.1 },
+      { kopecks: "100" },
+      { account: [deposit.account] },
+      { product: "3212крутой" },
+      { product: "12345" },
+      { product: "Произвольное название" },
+      { product: " Накопительный" },
+      { product: "" },
+      { owner: "123 456 789" },
+      { owner: "Иванов Иван" },
+      { owner: "Иванов  Иван Иванович" },
+      { owner: "Иванов Иван Иванович " },
+      { owner: "Иванов Ivаn Иванович" },
+      { kopecks: 0 },
+      { kopecks: -1 },
+      { kopecks: 1000000000001 },
+      { rateBasisPoints: 10001 },
+      { months: 0 },
+      { months: 121 },
+      { product: "Детская копилка", months: 3 },
+      { product: "Срочный", months: 24 },
+      { product: "Долгосрочный", months: 5 },
+      { opened: "2026-13-01" },
+      { opened: "2025-02-29" },
     ]) {
-      const result = await a.call("deposits/save", {deposit: {...deposit, ...patch}, edit: true});
+      const result = await a.call("deposits/save", {
+        deposit: { ...deposit, ...patch },
+        edit: true,
+      });
       assert.equal(result.status, 400, JSON.stringify(patch));
       assert.deepEqual((await a.call("deposits")).deposits, [deposit]);
     }
@@ -214,12 +253,19 @@ test("Браузерный клиент: доступ, валидация, оп�
       (await b.call("deposits/delete", { account: deposit.account })).status,
       400,
     );
-    // Администратор создаётся отдельно после самостоятельной регистрации клиентов.
     assert.equal((await a.call("me")).user.admin, false);
     await stop();
     await start();
-    assert.equal((await a.auth("login", {login: "Иванов Иван Иванович", password})).status, 200);
-    assert.equal((await b.auth("login", {login: "Петров Пётр Петрович", password})).status, 200);
+    assert.equal(
+      (await a.auth("login", { login: "Иванов Иван Иванович", password }))
+        .status,
+      200,
+    );
+    assert.equal(
+      (await b.auth("login", { login: "Петров Пётр Петрович", password }))
+        .status,
+      200,
+    );
     assert.equal(
       (
         await admin.auth("login", {

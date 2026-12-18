@@ -14,9 +14,12 @@ class ServiceClient {
     mutable string session;
     mutable bool locked = false;
     mutable string pendingId, pendingFingerprint;
-    vector<string> request(const string& command, const string& argument = {}, bool hasArgument = false, bool list = false) const;
+    vector<string> request(const string& command, const string& argument = {},
+                           bool hasArgument = false, bool list = false) const;
+
 public:
-    ServiceClient(filesystem::path socketPath, string login, string password, bool administrator = false);
+    ServiceClient(filesystem::path socketPath, string login, string password,
+                  bool administrator = false);
     ~ServiceClient();
     ServiceClient(const ServiceClient&) = delete;
     ServiceClient& operator=(const ServiceClient&) = delete;
@@ -26,9 +29,19 @@ public:
     void authenticate(const string& otp = {}) const;
     void lock();
     void unlock(const string& secret, const string& otp = {});
-    bool isLocked() const { return locked; }
-    string username() const { return login; }
-    bool isAdmin() const { return administrator; }
+
+    bool isLocked() const {
+        return locked;
+    }
+
+    string username() const {
+        return login;
+    }
+
+    bool isAdmin() const {
+        return administrator;
+    }
+
     void revealNumbers(bool reveal) const;
     void confirmPassword(const string& entered) const;
     bool mfaEnabled() const;

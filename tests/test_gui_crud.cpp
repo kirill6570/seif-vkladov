@@ -1,4 +1,3 @@
-// Проверка настоящих GTK-обработчиков на временной базе, без пользовательских данных.
 #include "BankWindow.h"
 #include <gtk/gtk.h>
 #include <cstdlib>
@@ -50,7 +49,8 @@ GtkWidget* button(GtkWidget* window, const string& label) {
     for (GtkWidget* widget : widgets) {
         if (GTK_IS_BUTTON(widget)) {
             const char* name = gtk_button_get_label(GTK_BUTTON(widget));
-            if (name && label == name) return widget;
+            if (name && label == name)
+                return widget;
         }
     }
     return nullptr;
@@ -62,7 +62,8 @@ void selectFirstRow(GtkWidget* window) {
     for (GtkWidget* widget : widgets) {
         if (GTK_IS_TREE_VIEW(widget)) {
             GtkTreePath* path = gtk_tree_path_new_from_indices(0, -1);
-            gtk_tree_selection_select_path(gtk_tree_view_get_selection(GTK_TREE_VIEW(widget)), path);
+            gtk_tree_selection_select_path(gtk_tree_view_get_selection(GTK_TREE_VIEW(widget)),
+                                           path);
             gtk_tree_path_free(path);
             return;
         }
@@ -76,7 +77,6 @@ struct TestState {
     string error;
 };
 
-// Эти callbacks отвечают в настоящих модальных окнах во время теста.
 gboolean editForm(gpointer data) {
     auto* state = static_cast<TestState*>(data);
     try {
@@ -87,7 +87,8 @@ gboolean editForm(gpointer data) {
         bool foundOwner = false;
         bool numberLocked = false;
         for (GtkWidget* widget : widgets) {
-            if (!GTK_IS_ENTRY(widget)) continue;
+            if (!GTK_IS_ENTRY(widget))
+                continue;
             string value = gtk_entry_get_text(GTK_ENTRY(widget));
             if (value == "00000000000000000001") {
                 numberLocked = !gtk_editable_get_editable(GTK_EDITABLE(widget));
@@ -140,9 +141,11 @@ gboolean testActions(gpointer data) {
         require(state->error.empty(), state->error);
         Deposit first, second;
         require(state->store->find("00000000000000000001", first) &&
-                first.owner == "Петров Пётр Петрович", "Изменение не сохранилось.");
+                    first.owner == "Петров Пётр Петрович",
+                "Изменение не сохранилось.");
         require(state->store->find("00000000000000000002", second) &&
-                second.owner == "Сидоров Сидор Сидорович", "Другая запись изменилась.");
+                    second.owner == "Сидоров Сидор Сидорович",
+                "Другая запись изменилась.");
         selectFirstRow(window);
         g_timeout_add(100, answerConfirmation, GINT_TO_POINTER(GTK_RESPONSE_CANCEL));
         gtk_button_clicked(GTK_BUTTON(remove));
@@ -151,12 +154,14 @@ gboolean testActions(gpointer data) {
         gtk_button_clicked(GTK_BUTTON(remove));
         require(!state->store->find("00000000000000000001", first), "Удаление не выполнилось.");
         require(state->store->find("00000000000000000002", second) &&
-                second.owner == "Сидоров Сидор Сидорович", "Другая запись пропала после удаления.");
+                    second.owner == "Сидоров Сидор Сидорович",
+                "Другая запись пропала после удаления.");
         state->passed = true;
     } catch (const exception& e) {
         state->error = e.what();
     }
-    if (window) gtk_widget_destroy(window);
+    if (window)
+        gtk_widget_destroy(window);
     return G_SOURCE_REMOVE;
 }
 }
@@ -168,20 +173,24 @@ int main(int argc, char** argv) {
     }
     char temporary[] = "/tmp/bankvault-gui-crud-XXXXXX";
     char* folder = mkdtemp(temporary);
-    if (!folder) return 1;
+    if (!folder)
+        return 1;
     fs::path root(folder);
     try {
         Key key{};
         BankStore store(root / "deposits.bin", key);
         store.create();
-        store.add({"00000000000000000001", "Иванов Иван Иванович", "Накопительный", "2026-11-20", 100000, 1000, 12});
-        store.add({"00000000000000000002", "Сидоров Сидор Сидорович", "Накопительный", "2026-11-20", 200000, 1000, 12});
+        store.add({"00000000000000000001", "Иванов Иван Иванович", "Накопительный", "2026-11-20",
+                   100000, 1000, 12});
+        store.add({"00000000000000000002", "Сидоров Сидор Сидорович", "Накопительный", "2026-11-20",
+                   200000, 1000, 12});
         TestState state{&store, false, {}};
         BankWindow window(root / "deposits.bin", key);
         g_timeout_add(100, testActions, &state);
         window.run();
         fs::remove_all(root);
-        if (!state.passed) throw runtime_error(state.error);
+        if (!state.passed)
+            throw runtime_error(state.error);
         cout << "GUI: изменение, подтверждение и отмена удаления — OK\n";
     } catch (const exception& e) {
         fs::remove_all(root);

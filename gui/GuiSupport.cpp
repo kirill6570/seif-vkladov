@@ -30,13 +30,16 @@ void setMargins(GtkWidget* widget, int value) {
 
 string userErrorMessage(const string& text) {
     for (const string& prefix : {string("SESSION_EXPIRED: "), string("MFA_REQUIRED: ")}) {
-        if (text.rfind(prefix, 0) == 0) return text.substr(prefix.size());
+        if (text.rfind(prefix, 0) == 0)
+            return text.substr(prefix.size());
     }
     if (text.rfind("filesystem error:", 0) == 0) {
-        return "Не удалось выполнить операцию с файлом. Проверьте доступ к файлам и свободное место.";
+        return "Не удалось выполнить операцию с файлом. Проверьте доступ к файлам и свободное "
+               "место.";
     }
     for (unsigned char c : text) {
-        if (c == 0xd0 || c == 0xd1) return text;
+        if (c == 0xd0 || c == 0xd1)
+            return text;
     }
     return "Не удалось выполнить операцию. Проверьте введённые данные и повторите попытку.";
 }
@@ -44,7 +47,8 @@ string userErrorMessage(const string& text) {
 void notify(GtkWindow* parent, const string& text, bool error) {
     const string message = error ? userErrorMessage(text) : text;
     GtkWidget* dialog = gtk_message_dialog_new(parent, GTK_DIALOG_MODAL,
-        error ? GTK_MESSAGE_ERROR : GTK_MESSAGE_INFO, GTK_BUTTONS_NONE, "%s", message.c_str());
+                                               error ? GTK_MESSAGE_ERROR : GTK_MESSAGE_INFO,
+                                               GTK_BUTTONS_NONE, "%s", message.c_str());
     GtkWidget* area = gtk_message_dialog_get_message_area(GTK_MESSAGE_DIALOG(dialog));
     GList* labels = gtk_container_get_children(GTK_CONTAINER(area));
     for (GList* item = labels; item; item = item->next) {
@@ -60,10 +64,10 @@ void notify(GtkWindow* parent, const string& text, bool error) {
 }
 
 bool confirm(GtkWindow* parent, const string& text) {
-    GtkWidget* dialog = gtk_message_dialog_new(parent, GTK_DIALOG_MODAL,
-        GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE, "%s", text.c_str());
-    gtk_dialog_add_buttons(GTK_DIALOG(dialog), "Нет", GTK_RESPONSE_NO,
-                           "Да", GTK_RESPONSE_YES, nullptr);
+    GtkWidget* dialog = gtk_message_dialog_new(parent, GTK_DIALOG_MODAL, GTK_MESSAGE_QUESTION,
+                                               GTK_BUTTONS_NONE, "%s", text.c_str());
+    gtk_dialog_add_buttons(GTK_DIALOG(dialog), "Нет", GTK_RESPONSE_NO, "Да", GTK_RESPONSE_YES,
+                           nullptr);
     bool accepted = gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_YES;
     gtk_widget_destroy(dialog);
     return accepted;
@@ -79,7 +83,6 @@ uint64_t readUnsigned(GtkWidget* entry, const string& name) {
     return value;
 }
 
-// Десятичный ввод переводится в копейки без double и ошибок округления.
 uint64_t readDecimal(GtkWidget* entry, const string& name) {
     string text = gtk_entry_get_text(GTK_ENTRY(entry));
     size_t separator = text.find_first_of(",.");
@@ -88,10 +91,12 @@ uint64_t readDecimal(GtkWidget* entry, const string& name) {
     auto digits = [](const string& value) {
         return value.find_first_not_of("0123456789") == string::npos;
     };
-    if (whole.empty() || (separator != string::npos && fraction.empty()) || !digits(whole) || !digits(fraction) || fraction.size() > 2 || whole.size() > 11) {
+    if (whole.empty() || (separator != string::npos && fraction.empty()) || !digits(whole) ||
+        !digits(fraction) || fraction.size() > 2 || whole.size() > 11) {
         throw runtime_error(name + ": введите число с точностью до двух знаков после запятой.");
     }
-    while (fraction.size() < 2) fraction += '0';
+    while (fraction.size() < 2)
+        fraction += '0';
     return stoull(whole) * 100 + stoull(fraction);
 }
 
@@ -149,17 +154,21 @@ void applyTheme(bool dark) {
 }
 
 GtkWidget* themeSwitch() {
-    GtkWidget* button = gtk_toggle_button_new_with_label(darkTheme ? "Тёмная тема" : "Светлая тема");
+    GtkWidget* button =
+        gtk_toggle_button_new_with_label(darkTheme ? "Тёмная тема" : "Светлая тема");
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(button), darkTheme);
     g_signal_connect(button, "toggled", G_CALLBACK(+[](GtkToggleButton* toggle, gpointer) {
-        bool dark = gtk_toggle_button_get_active(toggle);
-        applyTheme(dark);
-        gtk_button_set_label(GTK_BUTTON(toggle), dark ? "Тёмная тема" : "Светлая тема");
-        error_code error;
-        auto file = themeFile();
-        filesystem::create_directories(file.parent_path(), error);
-        if (!error) ofstream(file) << (dark ? "dark" : "light");
-    }), nullptr);
+                         bool dark = gtk_toggle_button_get_active(toggle);
+                         applyTheme(dark);
+                         gtk_button_set_label(GTK_BUTTON(toggle),
+                                              dark ? "Тёмная тема" : "Светлая тема");
+                         error_code error;
+                         auto file = themeFile();
+                         filesystem::create_directories(file.parent_path(), error);
+                         if (!error)
+                             ofstream(file) << (dark ? "dark" : "light");
+                     }),
+                     nullptr);
     gtk_widget_set_tooltip_text(button, "Переключить светлую и тёмную тему");
     return button;
 }
@@ -208,25 +217,27 @@ void installAppearance() {
     GtkCssProvider* provider = gtk_css_provider_new();
     gtk_css_provider_load_from_data(provider, css, -1, nullptr);
     gtk_style_context_add_provider_for_screen(gdk_screen_get_default(),
-        GTK_STYLE_PROVIDER(provider), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+                                              GTK_STYLE_PROVIDER(provider),
+                                              GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
     g_object_unref(provider);
     themeOverlay = gtk_css_provider_new();
     gtk_style_context_add_provider_for_screen(gdk_screen_get_default(),
-        GTK_STYLE_PROVIDER(themeOverlay), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
+                                              GTK_STYLE_PROVIDER(themeOverlay),
+                                              GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
     g_object_unref(themeOverlay);
     string preference;
     ifstream(themeFile()) >> preference;
     applyTheme(preference == "dark");
 }
 
-// PNG содержит фактическую отрисовку виджета работающей программы.
 void captureWidget(GtkWidget* widget, const filesystem::path& file) {
     while (gtk_events_pending()) {
         gtk_main_iteration();
     }
     int width = gtk_widget_get_allocated_width(widget);
     int height = gtk_widget_get_allocated_height(widget);
-    GdkPixbuf* image = gdk_pixbuf_get_from_window(gtk_widget_get_window(widget), 0, 0, width, height);
+    GdkPixbuf* image =
+        gdk_pixbuf_get_from_window(gtk_widget_get_window(widget), 0, 0, width, height);
     if (!image) {
         throw runtime_error("Не удалось получить снимок окна.");
     }

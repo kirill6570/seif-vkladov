@@ -26,22 +26,22 @@ string readBytes(const fs::path& path) {
 
 int main() {
     fs::path directory = fs::temp_directory_path() /
-        ("bankvault-browse-test-" +
-         to_string(chrono::steady_clock::now().time_since_epoch().count()));
+                         ("bankvault-browse-test-" +
+                          to_string(chrono::steady_clock::now().time_since_epoch().count()));
     fs::create_directory(directory);
 
     try {
         Key key{};
         BankStore store(directory / "deposits.bin", key);
         store.create();
-
-        // Два вклада имеют одинаковую сумму: проверяем порядок по номеру.
         for (int number : {3, 1, 2}) {
-            Deposit deposit{
-                "0000000000000000000" + to_string(number), "Тестовый вкладчик",
-                "Накопительный", "2026-11-01",
-                static_cast<uint64_t>(number == 3 ? 5000000 : 10000000), 1000, 12
-            };
+            Deposit deposit{"0000000000000000000" + to_string(number),
+                            "Тестовый вкладчик",
+                            "Накопительный",
+                            "2026-11-01",
+                            static_cast<uint64_t>(number == 3 ? 5000000 : 10000000),
+                            1000,
+                            12};
             store.add(deposit);
         }
         string original = readBytes(directory / "deposits.bin");

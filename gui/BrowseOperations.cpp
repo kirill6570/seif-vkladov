@@ -8,19 +8,19 @@ using namespace std;
 bool requestBrowseOptions(GtkWindow* parent, BrowseOptions& options) {
     const int resetResponse = 1;
     GtkWidget* dialog = gtk_dialog_new_with_buttons(
-        "Сортировка и фильтр", parent, GTK_DIALOG_MODAL,
-        "Сбросить", resetResponse, "Отмена", GTK_RESPONSE_CANCEL,
-        "Применить", GTK_RESPONSE_ACCEPT, nullptr);
+        "Сортировка и фильтр", parent, GTK_DIALOG_MODAL, "Сбросить", resetResponse, "Отмена",
+        GTK_RESPONSE_CANCEL, "Применить", GTK_RESPONSE_ACCEPT, nullptr);
     gtk_window_set_default_size(GTK_WINDOW(dialog), 520, 280);
 
     GtkWidget* content = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
     gtk_style_context_add_class(gtk_widget_get_style_context(content), "dialog-card");
-    GtkWidget* primary = gtk_dialog_get_widget_for_response(GTK_DIALOG(dialog), GTK_RESPONSE_ACCEPT);
+    GtkWidget* primary =
+        gtk_dialog_get_widget_for_response(GTK_DIALOG(dialog), GTK_RESPONSE_ACCEPT);
     gtk_style_context_add_class(gtk_widget_get_style_context(primary), "suggested-action");
     setMargins(content, 20);
     gtk_box_set_spacing(GTK_BOX(content), 12);
-    gtk_box_pack_start(GTK_BOX(content), textLabel("Порядок отображения", "title"),
-                       false, false, 0);
+    gtk_box_pack_start(GTK_BOX(content), textLabel("Порядок отображения", "title"), false, false,
+                       0);
 
     GtkWidget* order = gtk_combo_box_text_new();
     gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(order), "Как в базе");
@@ -39,16 +39,17 @@ bool requestBrowseOptions(GtkWindow* parent, BrowseOptions& options) {
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(enabled), options.minimumEnabled);
     gtk_box_pack_start(GTK_BOX(content), enabled, false, false, 0);
 
-    gtk_box_pack_start(GTK_BOX(content), textLabel("Минимальная сумма, ₽"),
-                       false, false, 0);
+    gtk_box_pack_start(GTK_BOX(content), textLabel("Минимальная сумма, ₽"), false, false, 0);
     GtkWidget* minimum = gtk_entry_new();
     gtk_entry_set_text(GTK_ENTRY(minimum), money(options.minimumKopecks).c_str());
     gtk_entry_set_input_purpose(GTK_ENTRY(minimum), GTK_INPUT_PURPOSE_DIGITS);
     gtk_widget_set_sensitive(minimum, options.minimumEnabled);
     gtk_box_pack_start(GTK_BOX(content), minimum, false, false, 0);
     g_signal_connect(enabled, "toggled", G_CALLBACK(+[](GtkToggleButton* toggle, gpointer data) {
-        gtk_widget_set_sensitive(GTK_WIDGET(data), gtk_toggle_button_get_active(toggle));
-    }), minimum);
+                         gtk_widget_set_sensitive(GTK_WIDGET(data),
+                                                  gtk_toggle_button_get_active(toggle));
+                     }),
+                     minimum);
 
     gtk_widget_show_all(dialog);
     while (true) {

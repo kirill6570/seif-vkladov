@@ -1,7 +1,6 @@
 #pragma once
 #include "ServiceStore.h"
 
-// Локальный сеанс окна. Вызовы хранилища выполняются в этом же процессе.
 class LocalSession {
     ServiceStore& store;
     std::string login, password, session;
@@ -11,8 +10,10 @@ class LocalSession {
     void invalidate();
 
     void change(const std::string& name, const std::function<void()>& action);
+
 public:
-    LocalSession(ServiceStore& storage, std::string name, const std::string& secret, bool admin = false);
+    LocalSession(ServiceStore& storage, std::string name, const std::string& secret,
+                 bool admin = false);
     ~LocalSession();
     LocalSession(const LocalSession&) = delete;
     LocalSession& operator=(const LocalSession&) = delete;
@@ -24,9 +25,19 @@ public:
     void authenticate(const string& otp = {});
     void lock();
     void unlock(const string& secret, const string& otp = {});
-    bool isLocked() const { return locked; }
-    string username() const { return login; }
-    bool isAdmin() const { return administrator; }
+
+    bool isLocked() const {
+        return locked;
+    }
+
+    string username() const {
+        return login;
+    }
+
+    bool isAdmin() const {
+        return administrator;
+    }
+
     void revealNumbers(bool reveal);
     void confirmPassword(const string& entered);
     bool mfaEnabled();
