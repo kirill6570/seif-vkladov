@@ -231,6 +231,10 @@ const staticFiles = new Map([
   ["/app.js", ["app.js", "text/javascript; charset=utf-8"]],
   ["/style.css", ["style.css", "text/css; charset=utf-8"]],
   ["/download.svg", ["download.svg", "image/svg+xml"]],
+  [
+    "/downloads/Seif-Vkladov-Android.apk",
+    ["downloads/Seif-Vkladov-Android.apk", "application/vnd.android.package-archive"],
+  ],
   ["/icon.svg", ["icon.svg", "image/svg+xml"]],
   [
     "/manifest.webmanifest",
@@ -267,6 +271,9 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && staticFiles.has(route)) {
       const [name, type] = staticFiles.get(route);
       res.setHeader("Content-Type", type);
+      if (name.endsWith(".apk")) {
+        res.setHeader("Content-Disposition", `attachment; filename="${path.basename(name)}"`);
+      }
       res.end(await fs.readFile(path.join(directory, "public", name)));
       return;
     }

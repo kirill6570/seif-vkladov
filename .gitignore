@@ -14,3 +14,10 @@ node_modules/
 build-web/
 .env
 .env.*
+build-offline/
+android/.gradle/
+android/local.properties
+android/.idea/
+*.jks
+*.keystore
+*.p12

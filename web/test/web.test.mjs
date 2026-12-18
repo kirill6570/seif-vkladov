@@ -88,6 +88,15 @@ const deposit = {
 test("Браузерный клиент: доступ, валидация, операции и повторный запуск", async () => {
   try {
     await start(false);
+    const download = "/downloads/Seif-Vkladov-Android.apk";
+    const home = await (await fetch(origin)).text();
+    assert.ok(home.includes(`href="${download}"`));
+    const apk = await fetch(origin + download);
+    assert.equal(apk.status, 200);
+    assert.equal(apk.headers.get("content-type"), "application/vnd.android.package-archive");
+    assert.match(apk.headers.get("content-disposition"), /^attachment;/);
+    const signedPackage = await readFile(new URL("../public" + download, import.meta.url));
+    assert.deepEqual(Buffer.from(await apk.arrayBuffer()), signedPackage);
     const a = client(),
       b = client(),
       admin = client();
