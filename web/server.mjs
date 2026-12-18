@@ -1,4 +1,5 @@
 import http from "node:http";
+import { clientIp } from "./client-ip.mjs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -216,13 +217,7 @@ function credentials(data) {
   };
 }
 function limit(req, auth) {
-  const forwarded = process.env.RENDER
-    ? String(req.headers["x-forwarded-for"] || "")
-        .split(",")
-        .at(-1)
-        .trim()
-    : "";
-  const ip = forwarded || req.socket.remoteAddress,
+  const ip = clientIp(req),
     key = ip + (auth ? ":auth" : ":all");
   let value = limits.get(key);
   if (!value || value.until < Date.now()) {

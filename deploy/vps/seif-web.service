@@ -1,0 +1,36 @@
+[Unit]
+Description=Сейф вкладов
+After=network.target
+RequiresMountsFor=/var/lib/seif-web
+ConditionPathExists=/etc/seif-web/server.env
+
+[Service]
+User=seif-web
+Group=seif-web
+WorkingDirectory=/opt/seif-web
+EnvironmentFile=/etc/seif-web/server.env
+Environment=BANKVAULT_DISK=/var/lib/seif-web BANKVAULT_RUNTIME=/run/seif-web
+Environment=BANKVAULT_BIND=127.0.0.1 BANKVAULT_LOCAL_PROXY=1 PORT=8787
+StateDirectory=seif-web
+StateDirectoryMode=0700
+RuntimeDirectory=seif-web
+RuntimeDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/bin/node /opt/seif-web/web/server.mjs
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_UNIX
+LimitCORE=0
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target
