@@ -1,13 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { seal, unseal } from "../persistence.mjs";
 const root = await mkdtemp(path.join(tmpdir(), "seif-web-test-"));
+const disk = await mkdtemp(path.join(tmpdir(), "seif-disk-test-"));
+const master = randomBytes(32).toString("hex");
 const origin = "http://127.0.0.1:18787";
 let child;
 const password = "A1" + randomBytes(6).toString("hex");
@@ -19,6 +20,9 @@ async function start(withAdmin = true) {
       ...process.env,
       PORT: "18787",
       BANKVAULT_RUNTIME: root,
+      BANKVAULT_DISK: disk,
+      BANKVAULT_MASTER_KEY: master,
+      RENDER: "",
       BANKVAULT_ADMIN_LOGIN: withAdmin ? "Сидоров Сергей Сергеевич" : "",
       BANKVAULT_ADMIN_PASSWORD: withAdmin ? adminPassword : "",
     },
@@ -81,14 +85,6 @@ const deposit = {
   rateBasisPoints: 1250,
   months: 12,
 };
-test("AES-GCM: подмена зашифрованного состояния обнаруживается", () => {
-  const key = randomBytes(32),
-    plain = Buffer.from("данные"),
-    encrypted = seal(plain, key);
-  assert.deepEqual(unseal(encrypted, key), plain);
-  encrypted[encrypted.length - 1] ^= 1;
-  assert.throws(() => unseal(encrypted, key));
-});
 test("Браузерный клиент: доступ, валидация, операции и повторный запуск", async () => {
   try {
     await start(false);
@@ -291,8 +287,19 @@ test("Браузерный клиент: доступ, валидация, оп�
     await a.call("logout", {});
     assert.equal((await a.call("deposits")).status, 401);
     await stop();
-    if (process.env.DATABASE_URL)
-      await rm(root, { recursive: true, force: true });
+    const active = (
+      await readFile(path.join(disk, "data/store.security/active"), "utf8")
+    ).trim();
+    const version = path.join(disk, "data/store.versions", active);
+    const names = await readdir(version, { recursive: true });
+    const files = names.filter((name) => name.endsWith("deposits.bin"));
+    assert.ok(files.length);
+    for (const file of files) {
+      const bytes = await readFile(path.join(version, file));
+      assert.ok(!bytes.includes(Buffer.from(deposit.account)));
+      assert.ok(!bytes.includes(Buffer.from(deposit.owner)));
+    }
+    await rm(root, { recursive: true, force: true });
     await start();
     const again = client();
     const loginResult = await again.auth("login", {
@@ -304,6 +311,26 @@ test("Браузерный клиент: доступ, валидация, оп�
     assert.equal(rows.length, 1);
     assert.equal(rows[0].product, "Стабильный доход");
     assert.equal(rows[0].kopecks, deposit.kopecks);
+    const current = (
+      await readFile(path.join(disk, "data/store.security/active"), "utf8")
+    ).trim();
+    const directory = path.join(disk, "data/store.versions", current);
+    const originals = new Map();
+    try {
+      for (const name of files) {
+        const file = path.join(directory, name);
+        const data = await readFile(file);
+        originals.set(file, Buffer.from(data));
+        data[data.length - 1] ^= 1;
+        await writeFile(file, data);
+      }
+      const damaged = await again.call("deposits");
+      assert.equal(damaged.status, 400);
+      assert.match(damaged.error, /целостность/);
+    } finally {
+      for (const [file, data] of originals) await writeFile(file, data);
+    }
+    assert.deepEqual((await again.call("deposits")).deposits, rows);
     const recovery = await again.call("recovery", { password });
     assert.match(recovery.recovery, /^[0-9a-f]{64}$/);
     const nextPassword = "C3" + randomBytes(6).toString("hex");
@@ -343,6 +370,7 @@ test("Браузерный клиент: доступ, валидация, оп�
     assert.deepEqual((await again.call("deposits")).deposits, []);
   } finally {
     await stop();
+    await rm(disk, { recursive: true, force: true });
     await rm(root, { recursive: true, force: true });
   }
 });

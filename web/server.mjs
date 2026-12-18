@@ -10,15 +10,31 @@ import {
 } from "node:crypto";
 import { spawn } from "node:child_process";
 import { request, decodeDeposit, encodeDeposit } from "./ipc.mjs";
-import { openPersistence } from "./persistence.mjs";
-import { waitForPreviousInstance } from "./startup.mjs";
+import { once } from "node:events";
 
 process.umask(0o077);
 const directory = path.dirname(fileURLToPath(import.meta.url));
 const runtime = path.resolve(
   process.env.BANKVAULT_RUNTIME || path.join(directory, "../.web-runtime"),
 );
-const durable = path.join(runtime, "data");
+const disk = process.env.BANKVAULT_DISK;
+if (process.env.RENDER && !disk)
+  throw new Error("Подключите постоянный диск и задайте BANKVAULT_DISK.");
+if (disk) {
+  if (!path.isAbsolute(disk) || !(await fs.lstat(disk)).isDirectory())
+    throw new Error("Не найден каталог хранения файлов.");
+  if (process.env.RENDER) {
+    const mounts = await fs.readFile("/proc/self/mountinfo", "utf8");
+    if (
+      !mounts
+        .split("\n")
+        .some((line) => line.split(" ")[4] === path.resolve(disk))
+    )
+      throw new Error("Постоянный диск не подключён. Запуск остановлен.");
+  }
+}
+await fs.mkdir(runtime, { recursive: true, mode: 0o700 });
+const durable = path.join(disk || runtime, "data");
 const root = path.join(durable, "store"),
   socketPath = path.join(runtime, "service.sock");
 await fs.mkdir(root, { recursive: true, mode: 0o700 });
@@ -33,35 +49,43 @@ if (process.env.BANKVAULT_MASTER_KEY) {
     ? Buffer.from(process.env.BANKVAULT_MASTER_KEY, "hex")
     : createHash("sha256").update(process.env.BANKVAULT_MASTER_KEY).digest();
 } else {
-  if (process.env.RENDER || process.env.DATABASE_URL)
+  if (process.env.RENDER || disk)
     throw new Error("Задайте постоянный BANKVAULT_MASTER_KEY для размещения.");
   try {
     master = await fs.readFile(keyPath);
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
+    if (
+      (await fs.readdir(durable)).some((name) => name !== "store") ||
+      (await fs.readdir(root)).length
+    )
+      throw new Error("Для существующих файлов нужен прежний ключ сервера.");
     master = randomBytes(32);
   }
 }
 if (master.length !== 32) throw new Error("Некорректный ключ сервера.");
+const marker = path.join(durable, ".key-check");
+const check = createHash("sha256")
+  .update("seif-file-storage-v1")
+  .update(master)
+  .digest();
+try {
+  await fs.writeFile(marker, check, { mode: 0o600, flag: "wx" });
+} catch (error) {
+  if (error.code !== "EEXIST") throw error;
+  if (!check.equals(await fs.readFile(marker)))
+    throw new Error("Ключ не соответствует файлам хранилища.");
+}
 await fs.writeFile(keyPath, master, { mode: 0o600 });
 await fs.chmod(keyPath, 0o600);
-const persistence = await openPersistence(
-  durable,
-  master,
-  process.env.RENDER
-    ? () =>
-        waitForPreviousInstance(
-          Number(process.env.PORT || 8787),
-          process.env.BANKVAULT_BIND || "127.0.0.1",
-        )
-    : undefined,
-);
+delete process.env.BANKVAULT_MASTER_KEY;
 master.fill(0);
 const binary =
   process.env.BANKVAULT_SERVER ||
   path.join(directory, "../build-web/bankvault_server");
 const child = spawn(binary, [root, keyPath, socketPath], {
   stdio: ["ignore", "ignore", "pipe"],
+  env: { PATH: process.env.PATH, LANG: "C.UTF-8" },
 });
 let childFailed = false,
   shuttingDown = false;
@@ -92,7 +116,6 @@ if (process.env.BANKVAULT_ADMIN_LOGIN && process.env.BANKVAULT_ADMIN_PASSWORD) {
       password: process.env.BANKVAULT_ADMIN_PASSWORD,
       admin: true,
     });
-    await persistence.save();
   }
 }
 delete process.env.BANKVAULT_ADMIN_PASSWORD;
@@ -109,26 +132,7 @@ function serial(operation) {
 }
 async function execute(command, identity, argument = "") {
   if (!healthy || childFailed) throw new Error("Сервис временно недоступен.");
-  let result, error;
-  try {
-    result = await request(socketPath, command, identity, argument);
-  } catch (e) {
-    error = e;
-  }
-  try {
-    await persistence.save();
-  } catch (e) {
-    healthy = false;
-    console.error(
-      "Не удалось сохранить состояние в PostgreSQL. Сервис остановлен для защиты данных.",
-    );
-    setTimeout(() => shutdown(), 100);
-    throw new Error(
-      "Сохранение недоступно. Операция не подтверждена; повторите после восстановления сервиса.",
-    );
-  }
-  if (error) throw error;
-  return result;
+  return request(socketPath, command, identity, argument);
 }
 function cookie(req) {
   return (
@@ -481,12 +485,12 @@ function shutdown() {
   healthy = false;
   server.close();
   queue.finally(async () => {
-    child.kill("SIGTERM");
-    try {
-      await persistence.close();
-    } finally {
-      process.exit();
+    if (!childFailed) {
+      const stopped = once(child, "exit");
+      child.kill("SIGTERM");
+      await stopped;
     }
+    process.exit();
   });
   setTimeout(() => process.exit(1), 5000).unref();
 }
